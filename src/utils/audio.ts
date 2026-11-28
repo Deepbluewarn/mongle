@@ -94,8 +94,44 @@ export interface EndedMessage { type: 'sk-ended'; tabId: number }
 
 export type ReductionReply = Record<number, number>;
 
-/** 컴프레서 노드에 값을 건다. 바꿀 때 튀지 않게 짧게 옮겨 간다 */
-export function applyParams(ctx: BaseAudioContext, comp: DynamicsCompressorNode, makeup: GainNode, p: AudioParams) {
+/**
+ * Chrome DynamicsCompressor가 스스로 더하는 makeup(dB). 끌 수 없고, 0 dBFS 소리가 눌리는 양에 비례해
+ * 모든 소리를 올린다(기본값에서 +11 dB, 센 값에서 +20 dB). 값만으로 정해지므로 소리 없는 계산용 오디오에
+ * 문턱보다 훨씬 작은 시험음을 통과시켜 커진 만큼을 잰다. 몇 ms 걸리고, 같은 값은 다시 재지 않는다.
+ */
+const autoMakeupCache = new Map<string, Promise<number>>();
+export function autoMakeupDb(threshold: number, ratio: number, knee: number): Promise<number> {
+    const key = `${threshold}/${ratio}/${knee}`;
+    let v = autoMakeupCache.get(key);
+    if (!v) {
+        v = measureAutoMakeup(threshold, ratio, knee);
+        autoMakeupCache.set(key, v);
+    }
+    return v;
+}
+
+async function measureAutoMakeup(threshold: number, ratio: number, knee: number) {
+    const rate = 8000, input = 10 ** (-100 / 20);
+    // Chrome은 시작할 때 이 makeup을 서서히 올린다. 0.1초에는 덜 올라가 있고 0.5초부터 멈춰서 1초 뒤 값을 쓴다
+    const ctx = new OfflineAudioContext(1, rate, rate);
+    const src = ctx.createConstantSource();
+    src.offset.value = input;
+    const comp = ctx.createDynamicsCompressor();
+    comp.threshold.value = threshold;
+    comp.ratio.value = ratio;
+    comp.knee.value = knee;
+    src.connect(comp).connect(ctx.destination);
+    src.start();
+    const out = (await ctx.startRendering()).getChannelData(0);
+    return 20 * Math.log10(Math.abs(out[out.length - 1]) / input);
+}
+
+/**
+ * 컴프레서 노드에 값을 건다. 바꿀 때 튀지 않게 짧게 옮겨 간다.
+ * makeup 노드에서 Chrome이 스스로 더한 만큼을 빼서, 컴프레서는 큰 소리를 누르기만 하고 키우는 건 makeup 값만 한다.
+ */
+export async function applyParams(ctx: BaseAudioContext, comp: DynamicsCompressorNode, makeup: GainNode, p: AudioParams) {
+    const auto = await autoMakeupDb(p.threshold, p.ratio, p.knee);
     const at = ctx.currentTime;
     const set = (param: AudioParam, v: number) => param.setTargetAtTime(v, at, 0.02);
     set(comp.threshold, p.threshold);
@@ -103,7 +139,7 @@ export function applyParams(ctx: BaseAudioContext, comp: DynamicsCompressorNode,
     set(comp.knee, p.knee);
     set(comp.attack, p.attack / 1000);
     set(comp.release, p.release / 1000);
-    set(makeup.gain, 10 ** (p.makeup / 20));
+    set(makeup.gain, 10 ** ((p.makeup - auto) / 20));
 }
 
 /** EQ 필터를 대역 순서대로 만든다 */

@@ -1,7 +1,8 @@
-import { applyEq, applyParams, createEq, soundConfig, type AudioConfig, type EndedMessage, type OffscreenMessage, type ReductionReply } from '@/utils/audio';
+import { applyEq, applyParams, autoMakeupDb, createEq, soundConfig, type AudioConfig, type EndedMessage, type OffscreenMessage, type ReductionReply } from '@/utils/audio';
 
 /**
  * 켜진 탭마다: 탭 소리 → EQ → 컴프레서 → makeup gain → 리미터 → 스피커.
+ * makeup gain은 사용자 makeup에서 Chrome 컴프레서가 스스로 더한 만큼을 뺀 값이다(applyParams).
  * 리미터는 화면에 없는 고정 단계다. 컴프레서를 빠져나간 갑작스러운 큰 소리와 makeup으로 키운 소리가 0 dBFS를 넘지 않게 자른다.
  * 탭을 캡처하면 그 탭은 소리를 직접 내지 않으므로 여기서 다시 내보내야 한다. 끄면 원래대로 탭이 소리를 낸다.
  */
@@ -25,8 +26,8 @@ async function start(tabId: number, streamId: string, config: AudioConfig) {
     const eq = createEq(ctx);
     const comp = ctx.createDynamicsCompressor();
     const makeup = ctx.createGain();
-    const limiter = createLimiter();
-    apply({ eq, comp, makeup }, config);
+    const limiter = await createLimiter();
+    await apply({ eq, comp, makeup }, config);
     const nodes: AudioNode[] = [source, ...eq, comp, makeup, ...limiter, ctx.destination];
     for (let i = 1; i < nodes.length; i++) nodes[i - 1].connect(nodes[i]);
     chains.set(tabId, { stream, eq, comp, makeup, limiter });
@@ -42,25 +43,36 @@ async function start(tabId: number, streamId: string, config: AudioConfig) {
 
 /** 무릎 없이 최대 비율(20:1), 가장 빠른 반응. 20:1이라 문턱을 넘은 양의 1/20은 통과하므로 문턱을 -3 dB로 두어 +24 dB가 들어와도 0 dBFS 아래에 머문다 */
 const LIMITER_THRESHOLD = -3;
-/** Chrome DynamicsCompressor가 스스로 더하는 makeup. 이 설정에서 잰 값. 되돌리지 않으면 천장을 넘는다 */
-const LIMITER_AUTO_MAKEUP_DB = 1.7;
+const LIMITER_RATIO = 20;
 
-function createLimiter(): AudioNode[] {
+/** 리미터 컴프레서도 Chrome이 스스로 makeup을 더한다. 되돌리지 않으면 천장을 넘는다 */
+async function createLimiter(): Promise<AudioNode[]> {
     const l = ctx.createDynamicsCompressor();
     l.threshold.value = LIMITER_THRESHOLD;
     l.knee.value = 0;
-    l.ratio.value = 20;
+    l.ratio.value = LIMITER_RATIO;
     l.attack.value = 0;
     l.release.value = 0.1;
     const trim = ctx.createGain();
-    trim.gain.value = 10 ** (-LIMITER_AUTO_MAKEUP_DB / 20);
+    trim.gain.value = 10 ** (-await autoMakeupDb(LIMITER_THRESHOLD, LIMITER_RATIO, 0) / 20);
     return [l, trim];
 }
 
-function apply(c: Pick<Chain, 'eq' | 'comp' | 'makeup'>, config: AudioConfig) {
+async function apply(c: Pick<Chain, 'eq' | 'comp' | 'makeup'>, config: AudioConfig) {
     const { params, eq } = soundConfig(config);
     applyEq(ctx, c.eq, eq);
-    applyParams(ctx, c.comp, c.makeup, params);
+    await applyParams(ctx, c.comp, c.makeup, params);
+}
+
+/** 슬라이더를 끌면 config가 연달아 온다. makeup 계산이 늦게 끝난 옛 값이 새 값을 덮지 않게 마지막 것만 건다 */
+let applySeq = 0;
+
+async function applyAll(config: AudioConfig) {
+    const seq = ++applySeq;
+    const { params } = soundConfig(config);
+    await autoMakeupDb(params.threshold, params.ratio, params.knee);
+    if (seq !== applySeq) return;
+    for (const c of chains.values()) apply(c, config);
 }
 
 function stop(tabId: number) {
@@ -82,7 +94,7 @@ browser.runtime.onMessage.addListener((msg: OffscreenMessage, _sender, reply) =>
             reply(true);
             return;
         case 'config':
-            for (const c of chains.values()) apply(c, msg.config);
+            applyAll(msg.config);
             return;
         case 'reduction': {
             const out: ReductionReply = {};
