@@ -1,0 +1,46 @@
+/* 확장 UI 디자인 토큰. Badge Collector(docs/design-system.md)와 같은 모양, key 색만 하늘색.
+   테마는 <html data-theme="light|dark">로 고른다 (useDocumentTheme). */
+:root {
+    --ui-paper: #ffffff;
+    --ui-ink: #111111;
+    --ui-key: #4cc2ff;
+    --ui-key-hover: #7dd3ff;
+    --ui-on-key: #111111;
+    --ui-line: #111111;
+    --ui-rule: #111111;   /* 구획 굵은 선 (표 머리 아래 등) */
+    --ui-hair: #e7e5df;
+    --ui-tint: #f5f4ef;
+    --ui-canvas: #f4f4f5; /* 설정 페이지 바탕 — 흰 카드가 떠 보이게 */
+    --ui-soft: #e3f4ff;
+    --ui-muted: #6b6a66;
+    --ui-danger: #e5484d;
+
+    --ui-ok-fg: #137a47;
+    --ui-ok-bg: rgba(31, 164, 99, 0.12);
+    --ui-bad-fg: #c22b31;
+    --ui-bad-bg: rgba(229, 72, 77, 0.1);
+    --ui-off-fg: var(--ui-muted);
+    --ui-off-bg: rgba(17, 17, 17, 0.07);
+
+    --ui-font: 'Pretendard Variable', -apple-system, BlinkMacSystemFont, system-ui, Roboto, 'Helvetica Neue', 'Segoe UI',
+        'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', sans-serif;
+}
+
+:root[data-theme='dark'] {
+    --ui-paper: #161512;
+    --ui-ink: #f4f1e6;
+    --ui-line: #6a665a;
+    --ui-rule: #6a665a;   /* 글자색(크림) 2px 선은 너무 밝아 낮춘다 */
+    --ui-hair: #2c2a25;
+    --ui-tint: #23211c;
+    --ui-canvas: #161512; /* 어둡게는 카드와 같은 바탕 그대로 */
+    --ui-soft: #13293b;
+    --ui-muted: #a19d90;
+
+    --ui-ok-fg: #5fd39a;
+    --ui-ok-bg: rgba(31, 164, 99, 0.2);
+    --ui-bad-fg: #ff8a8e;
+    --ui-bad-bg: rgba(229, 72, 77, 0.22);
+    --ui-off-bg: rgba(244, 241, 230, 0.07);
+    color-scheme: dark;
+}

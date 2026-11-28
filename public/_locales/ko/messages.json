@@ -1,0 +1,131 @@
+{
+  "extName": {
+    "message": "Sound Keeper"
+  },
+  "extDesc": {
+    "message": "탭 소리를 듣기 편하게 맞춥니다. 큰 소리를 줄이고, 원하는 소리를 문장으로 설명하면 값이 설정됩니다."
+  },
+  "tabOn": {
+    "message": "이 탭에서 사용"
+  },
+  "tabFailed": {
+    "message": "이 탭의 소리를 가져오지 못했습니다. 브라우저 설정, 웹 스토어 같은 페이지에서는 사용할 수 없습니다."
+  },
+  "settings": {
+    "message": "설정"
+  },
+  "compressor": {
+    "message": "컴프레서"
+  },
+  "meter": {
+    "message": "압축량"
+  },
+  "noTab": {
+    "message": "켜진 탭 없음"
+  },
+  "params": {
+    "message": "직접 설정"
+  },
+  "reset": {
+    "message": "기본값으로"
+  },
+  "save": {
+    "message": "저장"
+  },
+  "remove": {
+    "message": "삭제"
+  },
+  "cancel": {
+    "message": "취소"
+  },
+  "dismiss": {
+    "message": "확인"
+  },
+  "helpOpen": {
+    "message": "설명"
+  },
+  "help_meter": {
+    "message": "현재 소리를 줄이고 있는 양입니다. 0에 가까울수록 압축이 적용되지 않은 상태입니다."
+  },
+  "help_threshold": {
+    "message": "압축이 적용되기 시작하는 음량입니다. 이 값을 넘는 소리만 압축됩니다. 값을 낮추면 일반적인 말소리까지 압축되고, 높이면 큰 소리에만 적용됩니다."
+  },
+  "help_ratio": {
+    "message": "기준을 초과한 음량을 줄이는 비율입니다. 4:1이면 기준을 4 dB 초과한 소리가 1 dB 초과로 줄어듭니다. 값이 클수록 큰 소리가 강하게 줄어들며, 20:1에 가까우면 기준을 거의 초과하지 않습니다."
+  },
+  "help_knee": {
+    "message": "기준 부근에서 압축이 점진적으로 적용되는 범위입니다. 값이 클수록 압축이 완만하게 시작되어 자연스럽고, 0이면 기준에서 즉시 적용됩니다."
+  },
+  "help_attack": {
+    "message": "기준을 초과한 소리에 압축이 적용되기까지 걸리는 시간입니다. 짧을수록 갑자기 커진 소리의 첫 부분까지 압축되지만 소리가 단조로워지고, 길수록 첫 부분은 압축되지 않고 통과합니다."
+  },
+  "help_release": {
+    "message": "소리가 기준 아래로 내려간 뒤 압축이 해제되기까지 걸리는 시간입니다. 짧을수록 음량 변화가 잦아지고, 길수록 큰 소리 이후의 소리도 한동안 작게 재생됩니다."
+  },
+  "help_makeup": {
+    "message": "압축으로 낮아진 전체 음량을 보정하는 값입니다. 값을 높이면 작은 소리가 커집니다."
+  },
+  "jev_title": {
+    "message": "설명으로 설정"
+  },
+  "jev_note": {
+    "message": "TypeSafe의 AI 모델 Jev를 사용합니다."
+  },
+  "jev_placeholder": {
+    "message": "예: 목소리는 작은데 효과음이 너무 커"
+  },
+  "jev_send": {
+    "message": "보내기"
+  },
+  "jev_seconds": {
+    "message": "$1초"
+  },
+  "jev_remaining": {
+    "message": "오늘 $1번 남음"
+  },
+  "jev_failed": {
+    "message": "요청에 실패했습니다."
+  },
+  "jev_unclear": {
+    "message": "소리 문제에 관한 설명으로 인식하지 못했습니다."
+  },
+  "jev_mix": {
+    "message": "컴프레서로는 목소리와 배경 소리를 따로 조절할 수 없습니다."
+  },
+  "jev_bad_key": {
+    "message": "API 키가 올바르지 않습니다."
+  },
+  "jev_user_limit": {
+    "message": "오늘 사용 횟수를 모두 사용했습니다. $1부터 다시 사용할 수 있습니다."
+  },
+  "jev_global_limit": {
+    "message": "오늘 전체 제공량이 소진되었습니다. $1부터 다시 사용할 수 있습니다."
+  },
+  "jev_get_key": {
+    "message": "Jev API 키 받기"
+  },
+  "jev_open_advanced": {
+    "message": "고급 설정 열기"
+  },
+  "jev_history": {
+    "message": "기록"
+  },
+  "jev_apply": {
+    "message": "적용"
+  },
+  "jev_applied": {
+    "message": "적용됨"
+  },
+  "jev_rename": {
+    "message": "이름 바꾸기"
+  },
+  "jev_delete_confirm": {
+    "message": "이 기록을 삭제합니까?"
+  },
+  "jev_advanced": {
+    "message": "고급 설정"
+  },
+  "jev_key": {
+    "message": "Jev API 키"
+  }
+}

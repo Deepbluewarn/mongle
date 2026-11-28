@@ -1,0 +1,131 @@
+{
+  "extName": {
+    "message": "Sound Keeper"
+  },
+  "extDesc": {
+    "message": "Makes tab audio easier to listen to. Tames loud moments, and sets itself from a sentence describing what you want."
+  },
+  "tabOn": {
+    "message": "Use on this tab"
+  },
+  "tabFailed": {
+    "message": "Could not get the audio of this tab. Browser pages such as settings and the web store are not supported."
+  },
+  "settings": {
+    "message": "Settings"
+  },
+  "compressor": {
+    "message": "Compressor"
+  },
+  "meter": {
+    "message": "Gain reduction"
+  },
+  "noTab": {
+    "message": "No tab with it on"
+  },
+  "params": {
+    "message": "Manual settings"
+  },
+  "reset": {
+    "message": "Reset to default"
+  },
+  "save": {
+    "message": "Save"
+  },
+  "remove": {
+    "message": "Remove"
+  },
+  "cancel": {
+    "message": "Cancel"
+  },
+  "dismiss": {
+    "message": "Got it"
+  },
+  "helpOpen": {
+    "message": "About"
+  },
+  "help_meter": {
+    "message": "How many dB the sound is being reduced right now. Close to 0 means no compression."
+  },
+  "help_threshold": {
+    "message": "Only sound louder than this level is compressed. Lower it to compress normal speech too; raise it to compress only loud sounds."
+  },
+  "help_ratio": {
+    "message": "How much sound above the threshold is reduced. At 4:1, sound 4 dB over the threshold is reduced to 1 dB over. Higher values reduce loud sounds more; near 20:1, sound barely exceeds the threshold."
+  },
+  "help_knee": {
+    "message": "The range around the threshold where compression starts. A wider knee compresses gradually and sounds natural; 0 compresses right at the threshold."
+  },
+  "help_attack": {
+    "message": "How long it takes for compression to apply to sound above the threshold. Shorter values compress even the start of a sudden loud sound but make the sound flatter; longer values let the start pass uncompressed."
+  },
+  "help_release": {
+    "message": "How long it takes to stop compressing after the sound drops below the threshold. Short values make the volume rise and fall quickly; long values keep the sound after a loud moment quiet for a while."
+  },
+  "help_makeup": {
+    "message": "How much to raise the overall sound after compression makes it quieter. Raising it makes quiet sounds louder."
+  },
+  "jev_title": {
+    "message": "Set by description"
+  },
+  "jev_note": {
+    "message": "Uses Jev, an AI model by TypeSafe."
+  },
+  "jev_placeholder": {
+    "message": "e.g. Voices are quiet but sound effects are too loud"
+  },
+  "jev_send": {
+    "message": "Send"
+  },
+  "jev_seconds": {
+    "message": "$1s"
+  },
+  "jev_remaining": {
+    "message": "$1 left today"
+  },
+  "jev_failed": {
+    "message": "The request failed."
+  },
+  "jev_unclear": {
+    "message": "This was not recognized as a description of a sound problem."
+  },
+  "jev_mix": {
+    "message": "A compressor cannot adjust voices and background sound separately."
+  },
+  "jev_bad_key": {
+    "message": "The API key is not valid."
+  },
+  "jev_user_limit": {
+    "message": "You have used all of today's requests. Available again from $1."
+  },
+  "jev_global_limit": {
+    "message": "Today's shared allowance for all users is used up. Available again from $1."
+  },
+  "jev_get_key": {
+    "message": "Get a Jev API key"
+  },
+  "jev_open_advanced": {
+    "message": "Open advanced settings"
+  },
+  "jev_history": {
+    "message": "History"
+  },
+  "jev_apply": {
+    "message": "Apply"
+  },
+  "jev_applied": {
+    "message": "Applied"
+  },
+  "jev_rename": {
+    "message": "Rename"
+  },
+  "jev_delete_confirm": {
+    "message": "Delete this entry?"
+  },
+  "jev_advanced": {
+    "message": "Advanced settings"
+  },
+  "jev_key": {
+    "message": "Jev API key"
+  }
+}
