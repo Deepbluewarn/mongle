@@ -1,8 +1,13 @@
 import { describe, it, expect } from 'vitest';
-import { PARAM_RANGE, type AudioParams } from './audio';
-import { JEV_QUESTIONS, clampParams, paramsFromAnswers } from './jev';
+import { EQ_RANGE, PARAM_RANGE, type AudioParams } from './audio';
+import { JEV_QUESTIONS, clampParams, settingFromAnswers } from './jev';
 
-const answers = (choice: string, score: number) => ({ problem: { type: 'choice', choice }, strength: { type: 'score', score } });
+const paramsFromAnswers = (a: unknown) => settingFromAnswers(a)?.params ?? null;
+
+const answers = (choice: string, score: number, eq: Record<string, number> = {}) => ({
+    problem: { type: 'choice', choice }, strength: { type: 'score', score },
+    ...Object.fromEntries(Object.entries(eq).map(([id, noul]) => [`eq_${id}`, { type: 'noul', noul }])),
+});
 
 describe('paramsFromAnswers', () => {
     it('세기가 셀수록 더 누른다', () => {
@@ -18,8 +23,8 @@ describe('paramsFromAnswers', () => {
         expect(mid.threshold).toBeGreaterThan(paramsFromAnswers(answers('voice', 4))!.threshold);
     });
 
-    it('none, mix를 빼고 모든 보기에 값이 있고, 슬라이더 범위와 눈금 안에 있다', () => {
-        const choices = Object.keys(JEV_QUESTIONS.problem.criteria).filter(c => c !== 'none' && c !== 'mix');
+    it('none, mix, tone을 빼고 모든 보기에 값이 있고, 슬라이더 범위와 눈금 안에 있다', () => {
+        const choices = Object.keys(JEV_QUESTIONS.problem.criteria).filter(c => c !== 'none' && c !== 'mix' && c !== 'tone');
         for (const c of choices) for (const score of [0, 1.3, 2.7, 4]) {
             const p = paramsFromAnswers(answers(c, score));
             expect(p, c).not.toBeNull();
@@ -32,16 +37,56 @@ describe('paramsFromAnswers', () => {
         }
     });
 
-    it('소리 문제가 아니거나, 컴프레서로 못 하는 요청이거나, 답이 이상하면 null', () => {
-        expect(paramsFromAnswers(answers('none', 2))).toBeNull();
-        expect(paramsFromAnswers(answers('mix', 2))).toBeNull();
-        expect(paramsFromAnswers(answers('???', 2))).toBeNull();
-        expect(paramsFromAnswers({ problem: { choice: 'peaks' } })).toBeNull();
-        expect(paramsFromAnswers(null)).toBeNull();
+    it('바꿀 게 없거나 답이 이상하면 null', () => {
+        expect(settingFromAnswers(answers('tone', 2))).toBeNull();
+        expect(settingFromAnswers(answers('none', 2))).toBeNull();
+        expect(settingFromAnswers(answers('mix', 2))).toBeNull();
+        expect(settingFromAnswers(answers('???', 2))).toBeNull();
+        expect(settingFromAnswers({ problem: { choice: 'peaks' } })).toBeNull();
+        expect(settingFromAnswers(null)).toBeNull();
     });
 
     it('범위 밖 세기는 끝에 붙인다', () => {
         expect(paramsFromAnswers(answers('quiet', 9))).toEqual(paramsFromAnswers(answers('quiet', 4)));
+    });
+});
+
+describe('EQ', () => {
+    it('예라고 답한 대역만 깎고 컴프레서는 건드리지 않는다(tone)', () => {
+        const r = settingFromAnswers(answers('tone', 2, { sibilance: 0.9, harsh: 0.2 }))!;
+        expect(r.params).toBeUndefined();
+        expect(Object.keys(r.eq!)).toEqual(['sibilance']);
+        expect(r.eq!.sibilance).toBeLessThan(0);
+    });
+
+    it('세기가 셀수록 더 깎고, 범위와 눈금 안에 있다', () => {
+        const light = settingFromAnswers(answers('tone', 0, { mud: 0.8 }))!.eq!.mud!;
+        const strong = settingFromAnswers(answers('tone', 4, { mud: 0.8 }))!.eq!.mud!;
+        expect(strong).toBeLessThan(light);
+        for (const v of [light, strong]) {
+            expect(v).toBeGreaterThanOrEqual(EQ_RANGE.min);
+            expect(v).toBeLessThanOrEqual(EQ_RANGE.max);
+            expect(v / EQ_RANGE.step).toBe(Math.round(v / EQ_RANGE.step));
+        }
+    });
+
+    it('소리 크기 문제와 음색을 같이 말하면 둘 다', () => {
+        const r = settingFromAnswers(answers('peaks', 3, { low: 0.7 }))!;
+        expect(r.params).toBeDefined();
+        expect(r.eq!.low).toBeLessThan(0);
+    });
+
+    it('목소리가 묻히면 양 끝 대역도 깎는다. 거슬린다고 한 양이 더 크면 그쪽', () => {
+        const r = settingFromAnswers(answers('voice', 4, { low: 0.9 }))!;
+        expect(r.eq!.air).toBeLessThan(0);
+        expect(r.eq!.low).toBe(settingFromAnswers(answers('tone', 4, { low: 0.9 }))!.eq!.low);
+        expect(r.eq!.mud).toBeUndefined();
+    });
+
+    it('mix여도 음색을 말했으면 EQ만', () => {
+        const r = settingFromAnswers(answers('mix', 2, { air: 0.6 }))!;
+        expect(r.params).toBeUndefined();
+        expect(r.eq!.air).toBeLessThan(0);
     });
 });
 

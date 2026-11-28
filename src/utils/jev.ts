@@ -1,7 +1,8 @@
-import { DEFAULT_PARAMS, PARAM_RANGE, type AudioParams } from '@/utils/audio';
+import { DEFAULT_PARAMS, EQ_BANDS, EQ_RANGE, PARAM_RANGE, type AudioParams, type EqBand, type EqGains } from '@/utils/audio';
 
 /**
- * 설명으로 설정: 소리 문제를 문장으로 적으면 Jev가 문제 종류와 세기를 고르고, 코드가 그걸 컴프레서 값으로 바꾼다.
+ * 설명으로 설정: 소리 문제를 문장으로 적으면 Jev가 문제 종류, 세기, 거슬리는 음색을 고르고, 코드가 그걸 컴프레서와 EQ 값으로 바꾼다.
+ * EQ는 사용자 화면과 같은 다섯 대역의 깎는 양만 정한다(주파수와 폭은 고정).
  * 받은 값은 기록로 남겨 Jev를 다시 부르지 않고 적용한다. 적용한 뒤 슬라이더로 바꾼 값은 기록에 넣지 않는다.
  * 기본은 badgecollector.dev 중계 서버(쿨타임, 하루 횟수, 전체 한도). 고급 설정에 Jev API 키를 넣으면 그 키로 Jev를 바로 부른다.
  * 키는 중계 서버로 보내지 않는다. Jev API가 확장 출처의 CORS를 막아 JEV_ORIGINS 선택 권한이 필요하다(키를 저장할 때 묻는다).
@@ -19,7 +20,9 @@ export interface JevHistoryItem {
     question: string;
     /** 기본은 질문 그대로, 바꿀 수 있다 */
     name: string;
-    params: AudioParams;
+    /** 옛 기록엔 params만 있다 */
+    params?: AudioParams;
+    eq?: Partial<EqGains>;
     at: number;
 }
 
@@ -58,14 +61,15 @@ export const JEV_QUESTIONS = {
     problem: {
         type: 'choice',
         instructions: 'A listener describes what bothers them about the audio playing in a browser tab, such as a video, live stream or music, in `request`. '
-            + 'A dynamic range compressor will be tuned to fix it. Which problem is described?',
+            + 'A compressor and an equalizer will be tuned to fix it. Which problem is mainly described?',
         criteria: {
             peaks: 'Sudden loud moments hurt: screaming, shouting, explosions, jump scares, loud reactions, volume spikes',
-            voice: 'Voices or dialogue are hard to hear next to louder game sound, effects or music',
+            voice: 'Voices or dialogue are hard to hear next to louder game sound, effects or music, or the listener wants game sound, effects or music quieter',
             uneven: 'The volume keeps going up and down; the listener wants a more even level overall',
             quiet: 'Everything is too quiet; the listener wants it louder overall',
             gentle: 'The listener wants subtle, natural processing that keeps dynamics, such as for music or singing',
-            mix: 'The listener wants game sound, music or effects louder than voices, or voices quieter than them',
+            tone: 'Only the tone of the sound bothers the listener, such as boomy bass, muffled, harsh, sibilant or hissy sound, not its loudness',
+            mix: 'The listener wants voices quieter or game sound, music or effects louder: the opposite of making voices clearer',
             none: 'Not about the loudness or dynamics of the audio',
         },
     },
@@ -80,10 +84,25 @@ export const JEV_QUESTIONS = {
             'As much as possible; the problem is severe or painful',
         ],
     },
+    ...eqQuestions({
+        low: 'too much bass: booming, rumbling, thumping or boomy low sound',
+        mud: 'muffled, boxy or unclear sound, as if heard through a wall',
+        harsh: 'a harsh, shrill or piercing tone of voices, music or effects as a whole. Complaints only about s, sh and ch sounds (sibilance) or about background hiss and noise do not count',
+        sibilance: 'sharp or stinging s, sh and ch sounds in speech',
+        air: 'a constant background hiss or static noise that is not part of the voices',
+    }),
 } as const;
 
+/** 대역마다 예/아니요 하나. 여러 개가 동시에 맞을 수 있어 Choice 대신 Noul */
+function eqQuestions<T extends Record<EqBand, string>>(symptoms: T) {
+    return Object.fromEntries(Object.entries(symptoms).map(([id, symptom]) => [`eq_${id}`, {
+        type: 'noul',
+        instructions: `Does the listener in \`request\` complain about ${symptom}?`,
+    }])) as { [K in EqBand as `eq_${K}`]: { type: 'noul'; instructions: string } };
+}
+
 // mix(목소리와 배경 소리를 따로 조절)는 컴프레서로 할 수 없어 값 없이 안내만
-type Problem = Exclude<keyof typeof JEV_QUESTIONS.problem.criteria, 'none' | 'mix'>;
+type Problem = Exclude<keyof typeof JEV_QUESTIONS.problem.criteria, 'none' | 'mix' | 'tone'>;
 const STRENGTH_MAX = JEV_QUESTIONS.strength.criteria.length - 1;
 
 /** 문제마다 가장 약한 값과 가장 센 값. 세기(0~4)에 따라 그 사이를 고른다 */
@@ -122,17 +141,50 @@ export function clampParams(raw: Partial<Record<keyof AudioParams, unknown>>): A
     return out;
 }
 
-/** Jev 답 → 컴프레서 값. 소리 문제가 아니라고 답했거나 답이 이상하면 null */
-export function paramsFromAnswers(answers: unknown): AudioParams | null {
-    const a = answers as { problem?: { choice?: unknown }; strength?: { score?: unknown } } | null;
-    const problem = a?.problem?.choice;
-    const score = Number(a?.strength?.score);
-    if (typeof problem !== 'string' || !(problem in PRESETS) || !Number.isFinite(score)) return null;
-    const [lo, hi] = PRESETS[problem as Problem];
+/** 설명으로 받은 설정. 들어 있는 것만 바꾼다: params가 없으면 컴프레서는 그대로, eq에 없는 대역도 그대로 */
+export interface JevSetting {
+    params?: AudioParams;
+    eq?: Partial<EqGains>;
+}
+
+/** 거슬린다고 한 대역을 깎는 양. 세기 0이면 -3, 4면 -10 dB */
+const EQ_CUT = [-3, -10] as const;
+/** 목소리가 묻힐 때(voice) 목소리 밖 양 끝도 이만큼 깎는다 */
+const VOICE_EQ: EqBand[] = ['low', 'air'];
+const VOICE_CUT = [-2, -6] as const;
+const NOUL_YES = 0.5;
+
+type Answers = Partial<Record<string, { choice?: unknown; score?: unknown; noul?: unknown }>>;
+
+/** Jev 답 → 컴프레서와 EQ 값. 바꿀 게 없거나 답이 이상하면 null */
+export function settingFromAnswers(answers: unknown): JevSetting | null {
+    const a = (answers ?? {}) as Answers;
+    const problem = a.problem?.choice;
+    const score = Number(a.strength?.score);
+    if (typeof problem !== 'string' || !Number.isFinite(score)) return null;
     const t = Math.min(1, Math.max(0, score / STRENGTH_MAX));
-    const mixed = {} as AudioParams;
-    for (const k of Object.keys(lo) as (keyof AudioParams)[]) mixed[k] = lo[k] + (hi[k] - lo[k]) * t;
-    return clampParams(mixed);
+    const between = ([lo, hi]: readonly [number, number]) => lo + (hi - lo) * t;
+    const out: JevSetting = {};
+
+    if (problem in PRESETS) {
+        const [lo, hi] = PRESETS[problem as Problem];
+        const mixed = {} as AudioParams;
+        for (const k of Object.keys(lo) as (keyof AudioParams)[]) mixed[k] = lo[k] + (hi[k] - lo[k]) * t;
+        out.params = clampParams(mixed);
+    }
+
+    const eq: Partial<EqGains> = {};
+    for (const { id } of EQ_BANDS) {
+        if (Number(a[`eq_${id}`]?.noul) >= NOUL_YES) eq[id] = clampGain(between(EQ_CUT));
+    }
+    if (problem === 'voice') for (const id of VOICE_EQ) eq[id] = Math.min(eq[id] ?? 0, clampGain(between(VOICE_CUT)));
+    if (Object.keys(eq).length) out.eq = eq;
+
+    return out.params || out.eq ? out : null;
+}
+
+function clampGain(v: number) {
+    return Math.min(EQ_RANGE.max, Math.max(EQ_RANGE.min, Math.round(v / EQ_RANGE.step) * EQ_RANGE.step));
 }
 
 /**
@@ -141,12 +193,12 @@ export function paramsFromAnswers(answers: unknown): AudioParams | null {
  */
 export type JevFailure = 'limit' | 'unclear' | 'mix' | 'bad_key' | 'failed';
 export type JevResult =
-    | { ok: true; params: AudioParams; quota: JevQuota }
+    | { ok: true; setting: JevSetting; quota: JevQuota }
     | { ok: false; reason: JevFailure; quota: JevQuota };
 
 function fromAnswers(answers: unknown, quota: JevQuota): JevResult {
-    const params = paramsFromAnswers(answers);
-    if (params) return { ok: true, params, quota };
+    const setting = settingFromAnswers(answers);
+    if (setting) return { ok: true, setting, quota };
     const mix = (answers as { problem?: { choice?: unknown } } | null)?.problem?.choice === 'mix';
     return { ok: false, reason: mix ? 'mix' : 'unclear', quota };
 }

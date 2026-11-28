@@ -2,10 +2,10 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Button, Icon, IconButton, Stack, TextInput } from '@/ui';
 import { useConfirm } from '@/ui/useConfirm';
 import { PageTitle, SectionTitle, SettingRow, SettingsCard } from './SettingsUI';
-import { updateAudioConfig, type AudioParams } from '@/utils/audio';
+import { updateAudioConfig } from '@/utils/audio';
 import { t, uiLanguage } from '@/utils/i18n';
 import {
-    JEV_KEY, JEV_KEY_URL, JEV_ORIGINS, askJev, getJevState, updateJevState, type JevFailure, type JevHistoryItem, type JevState,
+    JEV_KEY, JEV_KEY_URL, JEV_ORIGINS, askJev, getJevState, updateJevState, type JevFailure, type JevHistoryItem, type JevSetting, type JevState,
 } from '@/utils/jev';
 import s from './Audio.module.css';
 
@@ -44,8 +44,8 @@ export default function AudioJev() {
     }, [!!cooldown, !!limit]);
     if (!st) return null;
 
-    const apply = (id: string, params: AudioParams) => {
-        updateAudioConfig(c => ({ ...c, params }));
+    const apply = (id: string, { params, eq }: JevSetting) => {
+        updateAudioConfig(c => ({ params: params ?? c.params, eq: { ...c.eq, ...eq } }));
         setApplied(id);
         setTimeout(() => setApplied(a => a === id ? null : a), APPLIED_MS);
     };
@@ -59,10 +59,10 @@ export default function AudioJev() {
         setBusy(false);
         setNow(Date.now());
         if (res.ok) {
-            const item: JevHistoryItem = { id: crypto.randomUUID(), question, name: question, params: res.params, at: Date.now() };
+            const item: JevHistoryItem = { id: crypto.randomUUID(), question, name: question, ...res.setting, at: Date.now() };
             await updateJevState(x => ({ ...x, history: [item, ...x.history], quota: st.apiKey ? x.quota : res.quota }));
             setQ('');
-            apply(item.id, item.params);
+            apply(item.id, item);
         } else {
             if (res.reason !== 'limit') setError(res.reason);
             if (!st.apiKey && (res.reason === 'limit' || res.reason === 'unclear' || res.reason === 'mix')) await updateJevState(x => ({ ...x, quota: { ...x.quota, ...res.quota } }));
@@ -109,7 +109,7 @@ export default function AudioJev() {
             {shown.length > 0 && <>
                 <SectionTitle>{t('jev_history')}</SectionTitle>
                 <SettingsCard>
-                    {shown.map(h => <HistoryRow key={h.id} item={h} applied={applied === h.id} onApply={() => apply(h.id, h.params)} />)}
+                    {shown.map(h => <HistoryRow key={h.id} item={h} applied={applied === h.id} onApply={() => apply(h.id, h)} />)}
                 </SettingsCard>
             </>}
 
