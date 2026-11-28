@@ -51,27 +51,27 @@ export async function updateJevState(fn: (s: JevState) => JevState) {
 }
 
 /**
- * Jev에 묻는 질문. 중계 서버(badgecollector-site functions/api/audio-jev.ts)도 같은 질문을 보낸다 — 바꾸면 거기도 같이.
+ * Jev에 묻는 질문. 중계 서버(badgecollector-site functions/api/audio-jev.ts)도 같은 질문을 보낸다. 바꾸면 거기도 같이.
  * state는 `{ request: 사용자 문장 }`.
  */
 export const JEV_QUESTIONS = {
     problem: {
         type: 'choice',
-        instructions: 'A viewer describes what bothers them about the audio of a live stream in `request`. '
+        instructions: 'A listener describes what bothers them about the audio playing in a browser tab, such as a video, live stream or music, in `request`. '
             + 'A dynamic range compressor will be tuned to fix it. Which problem is described?',
         criteria: {
-            peaks: 'Sudden loud moments hurt: screaming, shouting, jump scares, loud reactions, volume spikes',
-            voice: "The streamer's voice is hard to hear next to louder game sound, effects or music",
-            uneven: 'The volume keeps going up and down; the viewer wants a more even level overall',
-            quiet: 'Everything is too quiet; the viewer wants it louder overall',
-            gentle: 'The viewer wants subtle, natural processing that keeps dynamics, such as for music or singing',
-            mix: 'The viewer wants game sound, music or effects louder than the voice, or the voice quieter than them',
-            none: 'Not about the loudness or dynamics of the stream audio',
+            peaks: 'Sudden loud moments hurt: screaming, shouting, explosions, jump scares, loud reactions, volume spikes',
+            voice: 'Voices or dialogue are hard to hear next to louder game sound, effects or music',
+            uneven: 'The volume keeps going up and down; the listener wants a more even level overall',
+            quiet: 'Everything is too quiet; the listener wants it louder overall',
+            gentle: 'The listener wants subtle, natural processing that keeps dynamics, such as for music or singing',
+            mix: 'The listener wants game sound, music or effects louder than voices, or voices quieter than them',
+            none: 'Not about the loudness or dynamics of the audio',
         },
     },
     strength: {
         type: 'score',
-        instructions: 'How strongly does the viewer in `request` want the audio controlled, judging by how severe they describe the problem?',
+        instructions: 'How strongly does the listener in `request` want the audio controlled, judging by how severe they describe the problem?',
         criteria: [
             'A very light touch',
             'Lightly',
@@ -82,7 +82,7 @@ export const JEV_QUESTIONS = {
     },
 } as const;
 
-// mix(목소리와 게임 소리를 따로 조절)는 컴프레서로 할 수 없어 값 없이 안내만
+// mix(목소리와 배경 소리를 따로 조절)는 컴프레서로 할 수 없어 값 없이 안내만
 type Problem = Exclude<keyof typeof JEV_QUESTIONS.problem.criteria, 'none' | 'mix'>;
 const STRENGTH_MAX = JEV_QUESTIONS.strength.criteria.length - 1;
 
