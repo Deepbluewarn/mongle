@@ -173,3 +173,69 @@
     top: 2px;
     transform: translateX(-50%);
 }
+.plot {
+    position: relative;
+}
+.dot {
+    position: absolute;
+    width: 10px;
+    height: 10px;
+    margin: -5px 0 0 -5px;
+    border: 2.5px solid var(--ui-key);
+    border-radius: 50%;
+    background: var(--ui-canvas);
+    box-sizing: border-box;
+}
+
+/* EQ 대역 세로 슬라이더. 같은 간격으로 나란히 */
+.bands {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    padding: 16px 12px 12px;
+}
+.band {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    font-weight: 700;
+}
+.band .value {
+    min-width: 0;
+    text-align: center;
+}
+/* 위가 max(0 dB), 아래가 min. 막대는 깎은 만큼(--cut) 위에서부터 채운다 */
+.vertical {
+    appearance: none;
+    flex: none;
+    writing-mode: vertical-lr;
+    direction: rtl;
+    width: 6px;
+    height: 160px;
+    margin: 0;
+    border-radius: 3px;
+    background: linear-gradient(to bottom, var(--ui-key) var(--cut), var(--ui-hair) var(--cut));
+    cursor: pointer;
+}
+.vertical::-webkit-slider-thumb {
+    appearance: none;
+    width: 20px;
+    height: 20px;
+    border: 3px solid var(--ui-key);
+    border-radius: 50%;
+    background: var(--ui-canvas);
+    box-shadow: 0 1px 3px rgb(0 0 0 / 0.2);
+}
+.vertical:focus-visible {
+    outline: none;
+}
+.vertical:focus-visible::-webkit-slider-thumb {
+    box-shadow: 0 0 0 4px var(--ui-soft);
+}
+.band :global(.material-icons-round) {
+    font-size: 16px;
+}
+.band > span:last-child {
+    white-space: nowrap;
+}
