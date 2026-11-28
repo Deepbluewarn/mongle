@@ -101,9 +101,6 @@
   "jev_unclear": {
     "message": "This was not recognized as a description of a sound problem."
   },
-  "jev_mix": {
-    "message": "A compressor cannot adjust voices and background sound separately."
-  },
   "jev_bad_key": {
     "message": "The API key is not valid."
   },

@@ -40,7 +40,6 @@ describe('paramsFromAnswers', () => {
     it('바꿀 게 없거나 답이 이상하면 null', () => {
         expect(settingFromAnswers(answers('tone', 2))).toBeNull();
         expect(settingFromAnswers(answers('none', 2))).toBeNull();
-        expect(settingFromAnswers(answers('mix', 2))).toBeNull();
         expect(settingFromAnswers(answers('???', 2))).toBeNull();
         expect(settingFromAnswers({ problem: { choice: 'peaks' } })).toBeNull();
         expect(settingFromAnswers(null)).toBeNull();
@@ -83,10 +82,17 @@ describe('EQ', () => {
         expect(r.eq!.mud).toBeUndefined();
     });
 
-    it('mix여도 음색을 말했으면 EQ만', () => {
-        const r = settingFromAnswers(answers('mix', 2, { air: 0.6 }))!;
+    it('목소리를 낮춰 달라면(mix) 컴프레서는 그대로, 목소리가 몰린 대역만 깎는다', () => {
+        const r = settingFromAnswers(answers('mix', 2))!;
         expect(r.params).toBeUndefined();
+        expect(Object.keys(r.eq!).sort()).toEqual(['harsh', 'mud']);
+        expect(settingFromAnswers(answers('mix', 4))!.eq!.mud).toBeLessThan(r.eq!.mud!);
+    });
+
+    it('mix에 음색까지 말했으면 둘 다', () => {
+        const r = settingFromAnswers(answers('mix', 2, { air: 0.6 }))!;
         expect(r.eq!.air).toBeLessThan(0);
+        expect(r.eq!.mud).toBeLessThan(0);
     });
 });
 

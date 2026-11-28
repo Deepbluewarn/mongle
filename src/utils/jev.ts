@@ -65,11 +65,11 @@ export const JEV_QUESTIONS = {
         criteria: {
             peaks: 'Sudden loud moments hurt: screaming, shouting, explosions, jump scares, loud reactions, volume spikes',
             voice: 'Voices or dialogue are hard to hear next to louder game sound, effects or music, or the listener wants game sound, effects or music quieter',
+            mix: 'Voices are too loud, or background music (BGM, 브금), game sound or effects are too quiet next to them; the listener wants voices quieter or the background louder',
             uneven: 'The volume keeps going up and down; the listener wants a more even level overall',
-            quiet: 'Everything is too quiet; the listener wants it louder overall',
+            quiet: 'Everything is too quiet, voices included; the listener wants it all louder. Not when only music, game sound or effects are too quiet',
             gentle: 'The listener wants subtle, natural processing that keeps dynamics, such as for music or singing',
             tone: 'Only the tone of the sound bothers the listener, such as boomy bass, muffled, harsh, sibilant or hissy sound, not its loudness',
-            mix: 'The listener wants voices quieter or game sound, music or effects louder: the opposite of making voices clearer',
             none: 'Not about the loudness or dynamics of the audio',
         },
     },
@@ -101,7 +101,7 @@ function eqQuestions<T extends Record<EqBand, string>>(symptoms: T) {
     }])) as { [K in EqBand as `eq_${K}`]: { type: 'noul'; instructions: string } };
 }
 
-// mix(목소리와 배경 소리를 따로 조절)는 컴프레서로 할 수 없어 값 없이 안내만
+// mix(목소리를 낮추고 배경을 키우기)는 목소리만 떼어 낼 수 없어 EQ로 목소리가 몰린 대역만 깎는다
 type Problem = Exclude<keyof typeof JEV_QUESTIONS.problem.criteria, 'none' | 'mix' | 'tone'>;
 const STRENGTH_MAX = JEV_QUESTIONS.strength.criteria.length - 1;
 
@@ -152,6 +152,9 @@ const EQ_CUT = [-3, -10] as const;
 /** 목소리가 묻힐 때(voice) 목소리 밖 양 끝도 이만큼 깎는다 */
 const VOICE_EQ: EqBand[] = ['low', 'air'];
 const VOICE_CUT = [-2, -6] as const;
+/** 목소리를 낮춰 달라거나 배경이 작다고 하면(mix) 목소리가 몰린 대역을 깎아 배경이 상대적으로 올라오게 한다 */
+const MIX_EQ: EqBand[] = ['mud', 'harsh'];
+const MIX_CUT = [-3, -8] as const;
 const NOUL_YES = 0.5;
 
 type Answers = Partial<Record<string, { choice?: unknown; score?: unknown; noul?: unknown }>>;
@@ -178,6 +181,7 @@ export function settingFromAnswers(answers: unknown): JevSetting | null {
         if (Number(a[`eq_${id}`]?.noul) >= NOUL_YES) eq[id] = clampGain(between(EQ_CUT));
     }
     if (problem === 'voice') for (const id of VOICE_EQ) eq[id] = Math.min(eq[id] ?? 0, clampGain(between(VOICE_CUT)));
+    if (problem === 'mix') for (const id of MIX_EQ) eq[id] = Math.min(eq[id] ?? 0, clampGain(between(MIX_CUT)));
     if (Object.keys(eq).length) out.eq = eq;
 
     return out.params || out.eq ? out : null;
@@ -188,10 +192,10 @@ function clampGain(v: number) {
 }
 
 /**
- * limit: 한도, 쿨타임(quota에 담김). unclear: 소리 문제가 아니라는 답. mix: 목소리와 게임 소리를 따로 조절해 달라는 답.
+ * limit: 한도, 쿨타임(quota에 담김). unclear: 소리 문제가 아니라는 답.
  * bad_key: 내 키가 거절됨. failed: 네트워크, 서버 오류
  */
-export type JevFailure = 'limit' | 'unclear' | 'mix' | 'bad_key' | 'failed';
+export type JevFailure = 'limit' | 'unclear' | 'bad_key' | 'failed';
 export type JevResult =
     | { ok: true; setting: JevSetting; quota: JevQuota }
     | { ok: false; reason: JevFailure; quota: JevQuota };
@@ -199,8 +203,7 @@ export type JevResult =
 function fromAnswers(answers: unknown, quota: JevQuota): JevResult {
     const setting = settingFromAnswers(answers);
     if (setting) return { ok: true, setting, quota };
-    const mix = (answers as { problem?: { choice?: unknown } } | null)?.problem?.choice === 'mix';
-    return { ok: false, reason: mix ? 'mix' : 'unclear', quota };
+    return { ok: false, reason: 'unclear', quota };
 }
 
 /** 내 키로 Jev를 바로 부른다. 한도는 Jev 쪽 사정이라 quota는 비워 둔다 */

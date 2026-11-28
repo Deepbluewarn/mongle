@@ -72,7 +72,7 @@ export default function AudioJev() {
             apply(item.id, item);
         } else {
             if (res.reason !== 'limit') setError(res.reason);
-            if (!st.apiKey && (res.reason === 'limit' || res.reason === 'unclear' || res.reason === 'mix')) await updateJevState(x => ({ ...x, quota: { ...x.quota, ...res.quota } }));
+            if (!st.apiKey && (res.reason === 'limit' || res.reason === 'unclear')) await updateJevState(x => ({ ...x, quota: { ...x.quota, ...res.quota } }));
         }
     };
 
