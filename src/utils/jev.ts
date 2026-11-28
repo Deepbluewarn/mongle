@@ -1,4 +1,4 @@
-import { DEFAULT_PARAMS, EQ_BANDS, EQ_RANGE, PARAM_RANGE, type AudioParams, type EqBand, type EqGains } from '@/utils/audio';
+import { CENTER_RANGE, DEFAULT_PARAMS, EQ_BANDS, EQ_RANGE, PARAM_RANGE, type AudioParams, type EqBand, type EqGains } from '@/utils/audio';
 
 /**
  * 설명으로 설정: 소리 문제를 문장으로 적으면 Jev가 문제 종류, 세기, 거슬리는 음색을 고르고, 코드가 그걸 컴프레서와 EQ 값으로 바꾼다.
@@ -23,6 +23,7 @@ export interface JevHistoryItem {
     /** 옛 기록엔 params만 있다 */
     params?: AudioParams;
     eq?: Partial<EqGains>;
+    center?: number;
     at: number;
 }
 
@@ -101,7 +102,7 @@ function eqQuestions<T extends Record<EqBand, string>>(symptoms: T) {
     }])) as { [K in EqBand as `eq_${K}`]: { type: 'noul'; instructions: string } };
 }
 
-// mix(목소리를 낮추고 배경을 키우기)는 목소리만 떼어 낼 수 없어 EQ로 목소리가 몰린 대역만 깎는다
+// mix(목소리를 낮추고 배경을 키우기)는 가운데 소리 줄이기로
 type Problem = Exclude<keyof typeof JEV_QUESTIONS.problem.criteria, 'none' | 'mix' | 'tone'>;
 const STRENGTH_MAX = JEV_QUESTIONS.strength.criteria.length - 1;
 
@@ -141,10 +142,11 @@ export function clampParams(raw: Partial<Record<keyof AudioParams, unknown>>): A
     return out;
 }
 
-/** 설명으로 받은 설정. 들어 있는 것만 바꾼다: params가 없으면 컴프레서는 그대로, eq에 없는 대역도 그대로 */
+/** 설명으로 받은 설정. 들어 있는 것만 바꾼다: params가 없으면 컴프레서는 그대로, eq에 없는 대역과 center도 그대로 */
 export interface JevSetting {
     params?: AudioParams;
     eq?: Partial<EqGains>;
+    center?: number;
 }
 
 /** 거슬린다고 한 대역을 깎는 양. 세기 0이면 -3, 4면 -10 dB */
@@ -152,9 +154,8 @@ const EQ_CUT = [-3, -10] as const;
 /** 목소리가 묻힐 때(voice) 목소리 밖 양 끝도 이만큼 깎는다 */
 const VOICE_EQ: EqBand[] = ['low', 'air'];
 const VOICE_CUT = [-2, -6] as const;
-/** 목소리를 낮춰 달라거나 배경이 작다고 하면(mix) 목소리가 몰린 대역을 깎아 배경이 상대적으로 올라오게 한다 */
-const MIX_EQ: EqBand[] = ['mud', 'harsh'];
-const MIX_CUT = [-3, -8] as const;
+/** 목소리를 낮춰 달라거나 배경이 작다고 하면(mix) 가운데 소리(주로 목소리)를 줄여 좌우로 퍼진 배경이 상대적으로 올라오게 한다 */
+const MIX_CENTER = [-6, -12] as const;
 const NOUL_YES = 0.5;
 
 type Answers = Partial<Record<string, { choice?: unknown; score?: unknown; noul?: unknown }>>;
@@ -181,15 +182,17 @@ export function settingFromAnswers(answers: unknown): JevSetting | null {
         if (Number(a[`eq_${id}`]?.noul) >= NOUL_YES) eq[id] = clampGain(between(EQ_CUT));
     }
     if (problem === 'voice') for (const id of VOICE_EQ) eq[id] = Math.min(eq[id] ?? 0, clampGain(between(VOICE_CUT)));
-    if (problem === 'mix') for (const id of MIX_EQ) eq[id] = Math.min(eq[id] ?? 0, clampGain(between(MIX_CUT)));
     if (Object.keys(eq).length) out.eq = eq;
+    if (problem === 'mix') out.center = clampStep(between(MIX_CENTER), CENTER_RANGE);
 
-    return out.params || out.eq ? out : null;
+    return out.params || out.eq || out.center != null ? out : null;
 }
 
-function clampGain(v: number) {
-    return Math.min(EQ_RANGE.max, Math.max(EQ_RANGE.min, Math.round(v / EQ_RANGE.step) * EQ_RANGE.step));
+function clampStep(v: number, r: { min: number; max: number; step: number }) {
+    return Math.min(r.max, Math.max(r.min, Math.round(v / r.step) * r.step));
 }
+
+const clampGain = (v: number) => clampStep(v, EQ_RANGE);
 
 /**
  * limit: 한도, 쿨타임(quota에 담김). unclear: 소리 문제가 아니라는 답.

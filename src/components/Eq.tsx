@@ -1,19 +1,21 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Button, Switch } from '@/ui';
 import { HelpLabel, useAudioConfig } from './Params';
-import { PageTitle, SettingsCard } from './SettingsUI';
-import { DEFAULT_EQ, EQ_BANDS, EQ_RANGE, createEq, updateAudioConfig, type EqBand, type EqGains } from '@/utils/audio';
+import { PageTitle, SettingRow, SettingsCard } from './SettingsUI';
+import { CENTER_RANGE, DEFAULT_EQ, EQ_BANDS, EQ_RANGE, createEq, updateAudioConfig, type EqBand, type EqGains } from '@/utils/audio';
 import { t } from '@/utils/i18n';
 import s from './Audio.module.css';
 
 /**
  * EQ: 대역 다섯 개를 깎기만 한다(src/utils/audio.ts EQ_BANDS). 위에 지금 값의 주파수 응답을 그리고,
  * 아래에 대역마다 세로 슬라이더를 같은 간격으로 세운다. 손잡이는 0 dB가 위, 내릴수록 깎인다.
+ * 맨 아래 가운데 소리는 주파수가 아니라 좌우 위치로 나눈다(src/utils/audio.ts createCenter). 그래프에는 들어가지 않는다.
  */
 export default function Eq() {
     const cfg = useAudioConfig();
     const [draft, setDraft] = useState<EqGains | null>(null);
-    useEffect(() => { if (cfg) setDraft(cfg.eq); }, [cfg]);
+    const [center, setCenter] = useState(0);
+    useEffect(() => { if (cfg) { setDraft(cfg.eq); setCenter(cfg.center); } }, [cfg]);
     if (!draft) return null;
 
     const setGain = (id: EqBand, v: number) => {
@@ -24,7 +26,7 @@ export default function Eq() {
     return (
         <>
             <PageTitle actions={<>
-                <Button size='sm' variant='text' icon='restart_alt' onClick={() => updateAudioConfig(c => ({ ...c, eq: DEFAULT_EQ }))}>
+                <Button size='sm' variant='text' icon='restart_alt' onClick={() => updateAudioConfig(c => ({ ...c, eq: DEFAULT_EQ, center: 0 }))}>
                     {t('reset')}
                 </Button>
                 <Switch checked={cfg!.eqOn} label={t('moduleOn')} onChange={v => updateAudioConfig(c => ({ ...c, eqOn: v }))} />
@@ -43,6 +45,14 @@ export default function Eq() {
                         </div>
                     ))}
                 </div>
+                <SettingRow label={<HelpLabel name={t('center')} help='center' />}>
+                    <div className={s.slider}>
+                        <input type='range' className={s.range} min={CENTER_RANGE.min} max={CENTER_RANGE.max} step={CENTER_RANGE.step}
+                            value={center} aria-label={t('center')}
+                            onChange={e => { const v = Number(e.target.value); setCenter(v); updateAudioConfig(c => ({ ...c, center: v })); }} />
+                        <span className={s.value}>{center === 0 ? '0' : center} dB</span>
+                    </div>
+                </SettingRow>
             </SettingsCard>
         </>
     );

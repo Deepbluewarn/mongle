@@ -31,9 +31,15 @@ export type EqGains = Record<EqBand, number>;
 export const EQ_RANGE = { min: -12, max: 0, step: 0.5 };
 export const DEFAULT_EQ = Object.fromEntries(EQ_BANDS.map(b => [b.id, 0])) as EqGains;
 
+/** 가운데 소리(좌우에 똑같이 든 성분, 방송에서는 주로 목소리)를 줄이는 양(dB). EQ 화면에 있고 EQ 스위치를 따른다 */
+export const CENTER_RANGE = EQ_RANGE;
+/** 이 주파수 아래(베이스, 킥 드럼)는 가운데 소리를 줄이지 않는다 */
+const CENTER_CROSSOVER_HZ = 150;
+
 export interface AudioConfig {
     params: AudioParams;
     eq: EqGains;
+    center: number;
     /** 끄면 값은 그대로 두고 소리에서만 뺀다 */
     compressorOn: boolean;
     eqOn: boolean;
@@ -54,7 +60,7 @@ export const PARAM_RANGE: Record<keyof AudioParams, { min: number; max: number; 
 export async function getAudioConfig(): Promise<AudioConfig> {
     const v = (await browser.storage.local.get(CONFIG_KEY))[CONFIG_KEY] as Partial<AudioConfig> | undefined;
     return {
-        params: { ...DEFAULT_PARAMS, ...v?.params }, eq: { ...DEFAULT_EQ, ...v?.eq },
+        params: { ...DEFAULT_PARAMS, ...v?.params }, eq: { ...DEFAULT_EQ, ...v?.eq }, center: typeof v?.center === 'number' ? v.center : 0,
         compressorOn: v?.compressorOn ?? true, eqOn: v?.eqOn ?? true,
     };
 }
@@ -63,8 +69,8 @@ export async function getAudioConfig(): Promise<AudioConfig> {
 const BYPASS_PARAMS: AudioParams = { threshold: 0, ratio: 1, knee: 0, attack: 10, release: 250, makeup: 0 };
 
 /** 소리에 실제로 걸 값. 꺼진 쪽은 아무것도 하지 않는 값으로 */
-export function soundConfig(c: AudioConfig): Pick<AudioConfig, 'params' | 'eq'> {
-    return { params: c.compressorOn ? c.params : BYPASS_PARAMS, eq: c.eqOn ? c.eq : DEFAULT_EQ };
+export function soundConfig(c: AudioConfig): Pick<AudioConfig, 'params' | 'eq' | 'center'> {
+    return { params: c.compressorOn ? c.params : BYPASS_PARAMS, eq: c.eqOn ? c.eq : DEFAULT_EQ, center: c.eqOn ? c.center : 0 };
 }
 
 export async function updateAudioConfig(fn: (c: AudioConfig) => AudioConfig) {
@@ -140,6 +146,60 @@ export async function applyParams(ctx: BaseAudioContext, comp: DynamicsCompresso
     set(comp.attack, p.attack / 1000);
     set(comp.release, p.release / 1000);
     set(makeup.gain, 10 ** ((p.makeup - auto) / 20));
+}
+
+/**
+ * 가운데 소리 줄이기. 소리를 CENTER_CROSSOVER_HZ에서 위아래로 나누고(Linkwitz-Riley, 합치면 크기가 평평하다)
+ * 위쪽만 mid/side로 바꿔 mid를 줄인다. mid = (L+R)/2, side = (L-R)/2, 나가는 L = g·mid + side, R = g·mid - side.
+ * 풀어 쓰면 L' = L·(g+1)/2 + R·(g-1)/2, R' = R·(g+1)/2 + L·(g-1)/2. g = 1이면 그대로 통과한다.
+ * 모노 입력은 들어오는 곳에서 스테레오로 펼친다(좌우가 같아 전부 가운데 소리가 된다).
+ */
+export interface CenterNode {
+    input: AudioNode;
+    output: AudioNode;
+    /** [L→L, R→L, R→R, L→R] */
+    gains: GainNode[];
+}
+
+export function createCenter(ctx: BaseAudioContext): CenterNode {
+    const input = ctx.createGain();
+    input.channelCount = 2;
+    input.channelCountMode = 'explicit';
+    input.channelInterpretation = 'speakers';
+    const split = ctx.createChannelSplitter(2);
+    const merge = ctx.createChannelMerger(2);
+    input.connect(split);
+    const filter = (type: BiquadFilterType) => {
+        const f = ctx.createBiquadFilter();
+        f.type = type;
+        f.frequency.value = CENTER_CROSSOVER_HZ;
+        // lowpass, highpass의 Q는 dB 단위다. 버터워스 Q 0.707 = -3.01 dB
+        f.Q.value = 20 * Math.log10(Math.SQRT1_2);
+        return f;
+    };
+    // 채널마다 2차 버터워스 두 번 = 4차 Linkwitz-Riley
+    const high: AudioNode[] = [];
+    for (const ch of [0, 1]) {
+        const lp1 = filter('lowpass'), lp2 = filter('lowpass'), hp1 = filter('highpass'), hp2 = filter('highpass');
+        split.connect(lp1, ch).connect(lp2).connect(merge, 0, ch);
+        split.connect(hp1, ch).connect(hp2);
+        high.push(hp2);
+    }
+    const gains = [0, 1, 2, 3].map(() => ctx.createGain());
+    const [ll, rl, rr, lr] = gains;
+    high[0].connect(ll).connect(merge, 0, 0);
+    high[1].connect(rl).connect(merge, 0, 0);
+    high[1].connect(rr).connect(merge, 0, 1);
+    high[0].connect(lr).connect(merge, 0, 1);
+    const c = { input, output: merge, gains };
+    applyCenter(ctx, c, 0);
+    return c;
+}
+
+export function applyCenter(ctx: BaseAudioContext, c: CenterNode, db: number) {
+    const g = 10 ** (db / 20);
+    const same = (g + 1) / 2, cross = (g - 1) / 2;
+    [same, cross, same, cross].forEach((v, i) => c.gains[i].gain.setTargetAtTime(v, ctx.currentTime, 0.02));
 }
 
 /** EQ 필터를 대역 순서대로 만든다 */

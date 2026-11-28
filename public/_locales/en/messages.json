@@ -157,5 +157,11 @@
   },
   "help_eq_air": {
     "message": "Reduces the treble above 12 kHz. Use it when hiss or sharp high sounds are distracting."
+  },
+  "center": {
+    "message": "Center"
+  },
+  "help_center": {
+    "message": "Lowers the sound that is the same in the left and right channels, which in streams is mostly the voice. Background music and game sound spread across left and right stay as they are, so they become relatively louder. Not applied below 150 Hz."
   }
 }

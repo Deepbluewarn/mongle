@@ -82,17 +82,22 @@ describe('EQ', () => {
         expect(r.eq!.mud).toBeUndefined();
     });
 
-    it('목소리를 낮춰 달라면(mix) 컴프레서는 그대로, 목소리가 몰린 대역만 깎는다', () => {
+    it('목소리를 낮춰 달라면(mix) 가운데 소리만 줄인다. 셀수록 더', () => {
         const r = settingFromAnswers(answers('mix', 2))!;
         expect(r.params).toBeUndefined();
-        expect(Object.keys(r.eq!).sort()).toEqual(['harsh', 'mud']);
-        expect(settingFromAnswers(answers('mix', 4))!.eq!.mud).toBeLessThan(r.eq!.mud!);
+        expect(r.eq).toBeUndefined();
+        expect(r.center).toBeLessThan(0);
+        expect(settingFromAnswers(answers('mix', 4))!.center).toBeLessThan(r.center!);
     });
 
     it('mix에 음색까지 말했으면 둘 다', () => {
         const r = settingFromAnswers(answers('mix', 2, { air: 0.6 }))!;
         expect(r.eq!.air).toBeLessThan(0);
-        expect(r.eq!.mud).toBeLessThan(0);
+        expect(r.center).toBeLessThan(0);
+    });
+
+    it('mix가 아니면 가운데 소리는 그대로', () => {
+        expect(settingFromAnswers(answers('voice', 3))!.center).toBeUndefined();
     });
 });
 

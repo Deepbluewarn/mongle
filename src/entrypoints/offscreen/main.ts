@@ -1,13 +1,14 @@
-import { applyEq, applyParams, autoMakeupDb, createEq, soundConfig, type AudioConfig, type EndedMessage, type OffscreenMessage, type ReductionReply } from '@/utils/audio';
+import { applyCenter, applyEq, applyParams, autoMakeupDb, createCenter, createEq, type CenterNode, soundConfig, type AudioConfig, type EndedMessage, type OffscreenMessage, type ReductionReply } from '@/utils/audio';
 
 /**
- * 켜진 탭마다: 탭 소리 → EQ → 컴프레서 → makeup gain → 리미터 → 스피커.
+ * 켜진 탭마다: 탭 소리 → 가운데 소리 줄이기 → EQ → 컴프레서 → makeup gain → 리미터 → 스피커.
  * makeup gain은 사용자 makeup에서 Chrome 컴프레서가 스스로 더한 만큼을 뺀 값이다(applyParams).
  * 리미터는 화면에 없는 고정 단계다. 컴프레서를 빠져나간 갑작스러운 큰 소리와 makeup으로 키운 소리가 0 dBFS를 넘지 않게 자른다.
  * 탭을 캡처하면 그 탭은 소리를 직접 내지 않으므로 여기서 다시 내보내야 한다. 끄면 원래대로 탭이 소리를 낸다.
  */
 interface Chain {
     stream: MediaStream;
+    center: CenterNode;
     eq: BiquadFilterNode[];
     comp: DynamicsCompressorNode;
     makeup: GainNode;
@@ -23,14 +24,16 @@ async function start(tabId: number, streamId: string, config: AudioConfig) {
         audio: { mandatory: { chromeMediaSource: 'tab', chromeMediaSourceId: streamId } } as MediaTrackConstraints,
     });
     const source = ctx.createMediaStreamSource(stream);
+    const center = createCenter(ctx);
     const eq = createEq(ctx);
     const comp = ctx.createDynamicsCompressor();
     const makeup = ctx.createGain();
     const limiter = await createLimiter();
-    await apply({ eq, comp, makeup }, config);
-    const nodes: AudioNode[] = [source, ...eq, comp, makeup, ...limiter, ctx.destination];
+    await apply({ center, eq, comp, makeup }, config);
+    source.connect(center.input);
+    const nodes: AudioNode[] = [center.output, ...eq, comp, makeup, ...limiter, ctx.destination];
     for (let i = 1; i < nodes.length; i++) nodes[i - 1].connect(nodes[i]);
-    chains.set(tabId, { stream, eq, comp, makeup, limiter });
+    chains.set(tabId, { stream, center, eq, comp, makeup, limiter });
     for (const track of stream.getAudioTracks()) {
         track.addEventListener('ended', () => {
             if (chains.get(tabId)?.stream !== stream) return;
@@ -58,8 +61,9 @@ async function createLimiter(): Promise<AudioNode[]> {
     return [l, trim];
 }
 
-async function apply(c: Pick<Chain, 'eq' | 'comp' | 'makeup'>, config: AudioConfig) {
-    const { params, eq } = soundConfig(config);
+async function apply(c: Pick<Chain, 'center' | 'eq' | 'comp' | 'makeup'>, config: AudioConfig) {
+    const { params, eq, center } = soundConfig(config);
+    applyCenter(ctx, c.center, center);
     applyEq(ctx, c.eq, eq);
     await applyParams(ctx, c.comp, c.makeup, params);
 }

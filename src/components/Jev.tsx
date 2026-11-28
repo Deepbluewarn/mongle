@@ -47,11 +47,11 @@ export default function AudioJev() {
     }, [!!cooldown, !!limit]);
     if (!st) return null;
 
-    const apply = (id: string, { params, eq }: JevSetting) => {
-        // 설명으로 바꾼 쪽은 꺼져 있었어도 켠다
+    const apply = (id: string, { params, eq, center }: JevSetting) => {
+        // 설명으로 바꾼 쪽은 꺼져 있었어도 켠다. 가운데 소리는 EQ 화면에 있어 EQ 스위치를 따른다
         updateAudioConfig(c => ({
-            params: params ?? c.params, eq: { ...c.eq, ...eq },
-            compressorOn: c.compressorOn || !!params, eqOn: c.eqOn || !!eq,
+            params: params ?? c.params, eq: { ...c.eq, ...eq }, center: center ?? c.center,
+            compressorOn: c.compressorOn || !!params, eqOn: c.eqOn || !!eq || center != null,
         }));
         setApplied(id);
         setTimeout(() => setApplied(a => a === id ? null : a), APPLIED_MS);
