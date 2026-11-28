@@ -41,6 +41,10 @@
     color: var(--ui-muted);
 }
 
+.chip {
+    flex-shrink: 0;
+}
+
 .name {
     min-width: 0;
     overflow: hidden;

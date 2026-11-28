@@ -65,7 +65,7 @@ export default function AudioJev() {
             compressorOn: c.compressorOn || !!params, eqOn: c.eqOn || !!eq || center != null,
         }));
         await updateJevState(x => ({ ...x, last: recipe ? { id, recipe, before } : undefined }));
-        setDone(t('jev_changed', describe(setting)));
+        setDone(t('jev_changed', describe(setting).join(', ')));
         flash(id);
     };
 
@@ -173,13 +173,13 @@ export default function AudioJev() {
     );
 }
 
-/** 바뀐 값 한 줄: "컴프레서, 7 kHz -8 dB, 가운데 소리 -9 dB" */
+/** 바뀐 값: ["컴프레서", "7 kHz -8 dB", "가운데 소리 -9 dB"]. 적용 줄과 기록 칩에 쓴다 */
 function describe({ params, eq, center }: JevSetting) {
     const parts: string[] = [];
     if (params) parts.push(t('navCompressor'));
     for (const b of EQ_BANDS) if (eq?.[b.id] != null) parts.push(`${formatHz(b.freq)} ${eq[b.id]} dB`);
     if (center != null) parts.push(`${t('center')} ${center} dB`);
-    return parts.join(', ');
+    return parts;
 }
 
 /**
@@ -230,7 +230,10 @@ function HistoryRow({ item, applied, onApply }: { item: JevHistoryItem; applied:
                             if (e.key === 'Enter' && !e.nativeEvent.isComposing) e.currentTarget.blur();
                             if (e.key === 'Escape') { cancelled.current = true; setEditing(false); }
                         }} />
-                    : <span className={s.name} title={item.question}>{item.name}</span>}
+                    : <>
+                        <span className={s.name} title={item.question}>{item.name}</span>
+                        {describe(item).map(p => <Tag key={p} round className={s.chip}>{p}</Tag>)}
+                    </>}
             </Stack>
             <span className={s.idle}>{new Date(item.at).toLocaleDateString(uiLanguage(), { month: 'numeric', day: 'numeric' })}</span>
             <Button size='sm' variant='text' icon={applied ? 'check' : undefined} onClick={onApply}>{t(applied ? 'jev_applied' : 'jev_apply')}</Button>
