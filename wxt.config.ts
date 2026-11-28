@@ -9,10 +9,10 @@ export default defineConfig({
     default_locale: 'en',
     version: process.env.RELEASE_VERSION || '0.0.1',
     action: {
-      default_icon: { '128': 'icon/icon.png' },
+      default_icon: { '16': 'icon/icon-16.png', '32': 'icon/icon-32.png', '48': 'icon/icon-48.png', '128': 'icon/icon-128.png' },
       default_popup: 'popup.html',
     },
-    icons: { '128': 'icon/icon.png' },
+    icons: { '16': 'icon/icon-16.png', '32': 'icon/icon-32.png', '48': 'icon/icon-48.png', '128': 'icon/icon-128.png' },
     permissions: [
       'storage',
       // 팝업에서 켠 탭의 소리를 받아 offscreen 문서에서 처리한다(src/entrypoints/background.ts)

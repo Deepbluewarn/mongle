@@ -11,7 +11,7 @@ function Options() {
     return (
         <main className='sk-options'>
             <header className='sk-brand'>
-                <img src={browser.runtime.getURL('/icon/icon.png')} alt='' />
+                <img src={browser.runtime.getURL('/icon/icon-128.png')} alt='' />
                 <span>{t('extName')}</span>
             </header>
             <Params />

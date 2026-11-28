@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="public/icon/icon.png" width="96" alt="Mongle" />
+<img src="public/icon/icon-128.png" width="96" alt="Mongle" />
 
 # Mongle
 

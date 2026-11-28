@@ -43,7 +43,7 @@ function Popup() {
     return (
         <Stack gap={8} style={{ padding: 12 }}>
             <Stack dir='row' align='center' gap={8}>
-                <img src={browser.runtime.getURL('/icon/icon.png')} alt='' style={{ width: '1rem', height: '1rem' }} />
+                <img src={browser.runtime.getURL('/icon/icon-128.png')} alt='' style={{ width: '1rem', height: '1rem' }} />
                 <span style={{ flex: 1, fontSize: 14, fontWeight: 800 }}>{t('extName')}</span>
                 <Tag tone='off'>{`v${browser.runtime.getManifest().version}`}</Tag>
             </Stack>
