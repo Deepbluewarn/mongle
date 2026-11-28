@@ -9,9 +9,6 @@
 <sub><b>몽글</b> (mongle): Korean for the soft, rounded shape of something that was once sharp.</sub>
 
 <br />
-<br />
-
-[![Release](https://img.shields.io/github/v/release/Deepbluewarn/mongle?label=release&color=4CC2FF&labelColor=111111)](https://github.com/Deepbluewarn/mongle/releases)
 
 ![React](https://img.shields.io/badge/React_19-20232A?logo=react&logoColor=61DAFB)
 ![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white)
@@ -19,8 +16,6 @@
 ![Vite](https://img.shields.io/badge/Vite-646CFF?logo=vite&logoColor=white)
 ![Vitest](https://img.shields.io/badge/Vitest-6E9F18?logo=vitest&logoColor=white)
 ![Manifest V3](https://img.shields.io/badge/Manifest-V3-4285F4?logo=googlechrome&logoColor=white)
-
-[Badge Collector](https://github.com/Deepbluewarn/twitch-badge-collector-v2) &nbsp;|&nbsp; [Sponsor](https://fairy.hada.io/@badge-collector)
 
 [한국어](#한국어)
 
