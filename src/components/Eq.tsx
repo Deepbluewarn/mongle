@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Button } from '@/ui';
+import { Button, Switch } from '@/ui';
 import { HelpLabel, useAudioConfig } from './Params';
 import { PageTitle, SettingsCard } from './SettingsUI';
 import { DEFAULT_EQ, EQ_BANDS, EQ_RANGE, createEq, updateAudioConfig, type EqBand, type EqGains } from '@/utils/audio';
@@ -23,12 +23,13 @@ export default function Eq() {
 
     return (
         <>
-            <PageTitle actions={
+            <PageTitle actions={<>
                 <Button size='sm' variant='text' icon='restart_alt' onClick={() => updateAudioConfig(c => ({ ...c, eq: DEFAULT_EQ }))}>
                     {t('reset')}
                 </Button>
-            }>{t('navEq')}</PageTitle>
-            <SettingsCard>
+                <Switch checked={cfg!.eqOn} label={t('moduleOn')} onChange={v => updateAudioConfig(c => ({ ...c, eqOn: v }))} />
+            </>}>{t('navEq')}</PageTitle>
+            <SettingsCard className={cfg!.eqOn ? undefined : s.off}>
                 <Response eq={draft} />
                 <div className={s.bands}>
                     {EQ_BANDS.map(b => (

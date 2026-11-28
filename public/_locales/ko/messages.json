@@ -26,6 +26,9 @@
   "reset": {
     "message": "기본값으로"
   },
+  "moduleOn": {
+    "message": "사용"
+  },
   "save": {
     "message": "저장"
   },
@@ -69,7 +72,19 @@
     "message": "TypeSafe의 AI 모델 Jev를 사용합니다."
   },
   "jev_placeholder": {
-    "message": "예: 목소리는 작은데 효과음이 너무 커"
+    "message": "소리에서 거슬리는 점을 입력하세요"
+  },
+  "jev_example_1": {
+    "message": "갑자기 소리 질러서 귀가 아파"
+  },
+  "jev_example_2": {
+    "message": "치찰음이 너무 거슬려"
+  },
+  "jev_example_3": {
+    "message": "소리가 먹먹해"
+  },
+  "jev_example_4": {
+    "message": "게임 소리 좀 줄여줘"
   },
   "jev_send": {
     "message": "보내기"

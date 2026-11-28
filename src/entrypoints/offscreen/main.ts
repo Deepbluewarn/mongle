@@ -1,4 +1,4 @@
-import { applyEq, applyParams, createEq, type AudioConfig, type EndedMessage, type OffscreenMessage, type ReductionReply } from '@/utils/audio';
+import { applyEq, applyParams, createEq, soundConfig, type AudioConfig, type EndedMessage, type OffscreenMessage, type ReductionReply } from '@/utils/audio';
 
 /**
  * 켜진 탭마다: 탭 소리 → EQ → 컴프레서 → makeup gain → 리미터 → 스피커.
@@ -58,8 +58,9 @@ function createLimiter(): AudioNode[] {
 }
 
 function apply(c: Pick<Chain, 'eq' | 'comp' | 'makeup'>, config: AudioConfig) {
-    applyEq(ctx, c.eq, config.eq);
-    applyParams(ctx, c.comp, c.makeup, config.params);
+    const { params, eq } = soundConfig(config);
+    applyEq(ctx, c.eq, eq);
+    applyParams(ctx, c.comp, c.makeup, params);
 }
 
 function stop(tabId: number) {

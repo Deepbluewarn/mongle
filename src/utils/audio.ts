@@ -34,6 +34,9 @@ export const DEFAULT_EQ = Object.fromEntries(EQ_BANDS.map(b => [b.id, 0])) as Eq
 export interface AudioConfig {
     params: AudioParams;
     eq: EqGains;
+    /** 끄면 값은 그대로 두고 소리에서만 뺀다 */
+    compressorOn: boolean;
+    eqOn: boolean;
 }
 
 export const DEFAULT_PARAMS: AudioParams = { threshold: -30, ratio: 4, knee: 10, attack: 10, release: 250, makeup: 0 };
@@ -50,7 +53,18 @@ export const PARAM_RANGE: Record<keyof AudioParams, { min: number; max: number; 
 
 export async function getAudioConfig(): Promise<AudioConfig> {
     const v = (await browser.storage.local.get(CONFIG_KEY))[CONFIG_KEY] as Partial<AudioConfig> | undefined;
-    return { params: { ...DEFAULT_PARAMS, ...v?.params }, eq: { ...DEFAULT_EQ, ...v?.eq } };
+    return {
+        params: { ...DEFAULT_PARAMS, ...v?.params }, eq: { ...DEFAULT_EQ, ...v?.eq },
+        compressorOn: v?.compressorOn ?? true, eqOn: v?.eqOn ?? true,
+    };
+}
+
+/** 꺼진 컴프레서: 문턱 0, 비율 1이면 소리를 그대로 둔다(Chrome에서 잼, 자동 makeup도 0) */
+const BYPASS_PARAMS: AudioParams = { threshold: 0, ratio: 1, knee: 0, attack: 10, release: 250, makeup: 0 };
+
+/** 소리에 실제로 걸 값. 꺼진 쪽은 아무것도 하지 않는 값으로 */
+export function soundConfig(c: AudioConfig): Pick<AudioConfig, 'params' | 'eq'> {
+    return { params: c.compressorOn ? c.params : BYPASS_PARAMS, eq: c.eqOn ? c.eq : DEFAULT_EQ };
 }
 
 export async function updateAudioConfig(fn: (c: AudioConfig) => AudioConfig) {

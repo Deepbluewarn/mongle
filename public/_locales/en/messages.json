@@ -26,6 +26,9 @@
   "reset": {
     "message": "Reset to default"
   },
+  "moduleOn": {
+    "message": "On"
+  },
   "save": {
     "message": "Save"
   },
@@ -69,7 +72,19 @@
     "message": "Uses Jev, an AI model by TypeSafe."
   },
   "jev_placeholder": {
-    "message": "e.g. Voices are quiet but sound effects are too loud"
+    "message": "Describe what bothers you about the sound"
+  },
+  "jev_example_1": {
+    "message": "Sudden screaming hurts my ears"
+  },
+  "jev_example_2": {
+    "message": "The s sounds are too sharp"
+  },
+  "jev_example_3": {
+    "message": "The sound is muffled"
+  },
+  "jev_example_4": {
+    "message": "Turn the game sound down a bit"
   },
   "jev_send": {
     "message": "Send"

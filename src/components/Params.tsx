@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Button, Dialog, IconButton } from '@/ui';
+import { Button, Dialog, IconButton, Switch } from '@/ui';
 import { PageTitle, SettingRow, SettingsCard } from './SettingsUI';
 import { CONFIG_KEY, DEFAULT_PARAMS, PARAM_RANGE, getAudioConfig, updateAudioConfig, type AudioConfig, type AudioParams } from '@/utils/audio';
 import { t } from '@/utils/i18n';
@@ -40,12 +40,13 @@ export default function Params() {
 
     return (
         <>
-            <PageTitle actions={
+            <PageTitle actions={<>
                 <Button size='sm' variant='text' icon='restart_alt' onClick={() => updateAudioConfig(c => ({ ...c, params: DEFAULT_PARAMS }))}>
                     {t('reset')}
                 </Button>
-            }>{t('navCompressor')}</PageTitle>
-            <SettingsCard>
+                <Switch checked={cfg!.compressorOn} label={t('moduleOn')} onChange={v => updateAudioConfig(c => ({ ...c, compressorOn: v }))} />
+            </>}>{t('navCompressor')}</PageTitle>
+            <SettingsCard className={cfg!.compressorOn ? undefined : s.off}>
                 <SettingRow label={<HelpLabel name={t('meter')} help='meter' />}><Meter /></SettingRow>
                 {PARAM_KEYS.map(k => {
                     const r = PARAM_RANGE[k];

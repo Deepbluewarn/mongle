@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Button, Icon, IconButton, Stack, TextInput } from '@/ui';
+import { Button, Icon, IconButton, Stack, Tag, TextInput } from '@/ui';
 import { useConfirm } from '@/ui/useConfirm';
 import { PageTitle, SectionTitle, SettingRow, SettingsCard } from './SettingsUI';
 import { updateAudioConfig } from '@/utils/audio';
@@ -14,6 +14,8 @@ import s from './Audio.module.css';
  * 입력하는 동안 기록을 걸러 보인다. 비슷한 걸 이미 받았으면 Jev를 다시 부르지 않고 적용하게.
  */
 const APPLIED_MS = 1500;
+/** 입력창이 비어 있을 때 아래에 보이는 예시 문장. 누르면 입력창에 채우기만 한다(보내면 횟수를 쓰므로) */
+const EXAMPLES = [1, 2, 3, 4].map(i => `jev_example_${i}`);
 
 export default function AudioJev() {
     const [st, setSt] = useState<JevState | null>(null);
@@ -23,6 +25,7 @@ export default function AudioJev() {
     const [adv, setAdv] = useState(false);
     const [applied, setApplied] = useState<string | null>(null);
     const [now, setNow] = useState(Date.now());
+    const input = useRef<HTMLInputElement>(null);
     useEffect(() => {
         getJevState().then(setSt);
         const onChange = (changes: Record<string, unknown>, area: string) => {
@@ -45,7 +48,11 @@ export default function AudioJev() {
     if (!st) return null;
 
     const apply = (id: string, { params, eq }: JevSetting) => {
-        updateAudioConfig(c => ({ params: params ?? c.params, eq: { ...c.eq, ...eq } }));
+        // 설명으로 바꾼 쪽은 꺼져 있었어도 켠다
+        updateAudioConfig(c => ({
+            params: params ?? c.params, eq: { ...c.eq, ...eq },
+            compressorOn: c.compressorOn || !!params, eqOn: c.eqOn || !!eq,
+        }));
         setApplied(id);
         setTimeout(() => setApplied(a => a === id ? null : a), APPLIED_MS);
     };
@@ -81,7 +88,7 @@ export default function AudioJev() {
                 <div className={s.ask}>
                     <Stack dir='row' gap={8} align='center'>
                         <div style={{ flex: 1 }}>
-                            <TextInput value={q} placeholder={t('jev_placeholder')} disabled={!!limit} maxLength={200}
+                            <TextInput ref={input} value={q} placeholder={t('jev_placeholder')} disabled={!!limit} maxLength={200}
                                 onChange={e => setQ(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) send(); }} />
                         </div>
                         <Button size='sm' variant='primary' className={s.send} icon={busy || cooldown ? 'hourglass_top' : 'auto_awesome'}
@@ -89,6 +96,11 @@ export default function AudioJev() {
                             {cooldown ? t('jev_seconds', cooldown) : t('jev_send')}
                         </Button>
                     </Stack>
+                    {!q && !limit && (
+                        <Stack dir='row' gap={6} wrap>
+                            {EXAMPLES.map(k => <Tag key={k} round onClick={() => { setQ(t(k)); input.current?.focus(); }}>{t(k)}</Tag>)}
+                        </Stack>
+                    )}
                     {!limit && quota.remaining != null && <span className={s.idle}>{t('jev_remaining', quota.remaining)}</span>}
                     {error && <span className={s.idle}>{t(`jev_${error}`)}</span>}
                     {limit && (

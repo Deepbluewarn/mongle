@@ -239,3 +239,8 @@
 .band > span:last-child {
     white-space: nowrap;
 }
+
+/* 컴프레서, EQ를 끈 동안. 값은 그대로 바꿀 수 있다 */
+.off {
+    opacity: 0.5;
+}
