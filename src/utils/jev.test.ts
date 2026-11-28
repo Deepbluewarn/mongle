@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { EQ_RANGE, PARAM_RANGE, type AudioParams } from './audio';
-import { JEV_QUESTIONS, clampParams, settingFromAnswers } from './jev';
+import { JEV_QUESTIONS, adjustRecipe, type JevRecipe, clampParams, readAnswers, settingFromAnswers, settingFromRecipe } from './jev';
 
 const paramsFromAnswers = (a: unknown) => settingFromAnswers(a)?.params ?? null;
 
@@ -98,6 +98,38 @@ describe('EQ', () => {
 
     it('mix가 아니면 가운데 소리는 그대로', () => {
         expect(settingFromAnswers(answers('voice', 3))!.center).toBeUndefined();
+    });
+});
+
+describe('이어지는 말', () => {
+    it('더, 덜, 되돌려는 재료 없이 방향만', () => {
+        for (const kind of ['more', 'less', 'undo']) {
+            expect(readAnswers({ ...answers('none', 0), intent: { choice: kind } })).toEqual({ kind });
+        }
+    });
+
+    it('새 요청이면 재료를 남긴다', () => {
+        const r = readAnswers({ ...answers('tone', 2, { sibilance: 0.9 }), intent: { choice: 'new' } });
+        expect(r).toMatchObject({ kind: 'new', recipe: { problem: 'tone', t: 0.5, bands: ['sibilance'] } });
+    });
+
+    it('더는 더 세게, 덜은 더 약하게', () => {
+        const base: JevRecipe = { problem: 'tone', t: 0.5, bands: ['sibilance'] };
+        const v = (r: JevRecipe) => settingFromRecipe(r)!.eq!.sibilance!;
+        expect(v(adjustRecipe(base, 'more'))).toBeLessThan(v(base));
+        expect(v(adjustRecipe(base, 'less'))).toBeGreaterThan(v(base));
+    });
+
+    it('세기는 0 아래로 내려가지 않고, 더를 거듭해도 범위 안', () => {
+        let r: JevRecipe = { problem: 'peaks', t: 0, bands: [] };
+        r = adjustRecipe(r, 'less');
+        expect(r.t).toBe(0);
+        for (let i = 0; i < 10; i++) r = adjustRecipe(r, 'more');
+        const p = settingFromRecipe(r)!.params!;
+        for (const k of Object.keys(PARAM_RANGE) as (keyof AudioParams)[]) {
+            expect(p[k]).toBeGreaterThanOrEqual(PARAM_RANGE[k].min);
+            expect(p[k]).toBeLessThanOrEqual(PARAM_RANGE[k].max);
+        }
     });
 });
 

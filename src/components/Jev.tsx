@@ -2,10 +2,11 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Button, Icon, IconButton, Stack, Tag, TextInput } from '@/ui';
 import { useConfirm } from '@/ui/useConfirm';
 import { PageTitle, SectionTitle, SettingRow, SettingsCard } from './SettingsUI';
-import { updateAudioConfig } from '@/utils/audio';
+import { EQ_BANDS, formatHz, getAudioConfig, updateAudioConfig } from '@/utils/audio';
 import { t, uiLanguage } from '@/utils/i18n';
 import {
-    JEV_KEY, JEV_KEY_URL, JEV_ORIGINS, askJev, getJevState, updateJevState, type JevFailure, type JevHistoryItem, type JevSetting, type JevState,
+    JEV_KEY, JEV_KEY_URL, JEV_ORIGINS, adjustRecipe, askJev, getJevState, settingFromRecipe, updateJevState,
+    type JevFailure, type JevHistoryItem, type JevRecipe, type JevSetting, type JevState,
 } from '@/utils/jev';
 import s from './Audio.module.css';
 
@@ -21,7 +22,9 @@ export default function AudioJev() {
     const [st, setSt] = useState<JevState | null>(null);
     const [q, setQ] = useState('');
     const [busy, setBusy] = useState(false);
-    const [error, setError] = useState<Exclude<JevFailure, 'limit'> | null>(null);
+    const [error, setError] = useState<Exclude<JevFailure, 'limit'> | 'no_previous' | null>(null);
+    /** 방금 바뀐 값 한 줄 */
+    const [done, setDone] = useState<string | null>(null);
     const [adv, setAdv] = useState(false);
     const [applied, setApplied] = useState<string | null>(null);
     const [now, setNow] = useState(Date.now());
@@ -47,14 +50,23 @@ export default function AudioJev() {
     }, [!!cooldown, !!limit]);
     if (!st) return null;
 
-    const apply = (id: string, { params, eq, center }: JevSetting) => {
+    const flash = (id: string) => {
+        setApplied(id);
+        setTimeout(() => setApplied(a => a === id ? null : a), APPLIED_MS);
+    };
+
+    /** 값을 걸고 "더", "덜", "되돌려"의 기준으로 남긴다. 기준(before)은 새 설명이나 기록 적용 때만 새로 잡는다 */
+    const apply = async (id: string, setting: JevSetting, recipe: JevRecipe | undefined, keepBefore?: JevState['last']) => {
+        const before = keepBefore?.before ?? await getAudioConfig();
+        const { params, eq, center } = setting;
         // 설명으로 바꾼 쪽은 꺼져 있었어도 켠다. 가운데 소리는 EQ 화면에 있어 EQ 스위치를 따른다
-        updateAudioConfig(c => ({
+        await updateAudioConfig(c => ({
             params: params ?? c.params, eq: { ...c.eq, ...eq }, center: center ?? c.center,
             compressorOn: c.compressorOn || !!params, eqOn: c.eqOn || !!eq || center != null,
         }));
-        setApplied(id);
-        setTimeout(() => setApplied(a => a === id ? null : a), APPLIED_MS);
+        await updateJevState(x => ({ ...x, last: recipe ? { id, recipe, before } : undefined }));
+        setDone(t('jev_changed', describe(setting)));
+        flash(id);
     };
 
     const send = async () => {
@@ -62,18 +74,39 @@ export default function AudioJev() {
         if (!question || busy) return;
         setBusy(true);
         setError(null);
+        setDone(null);
         const res = await askJev(question, st.apiKey);
         setBusy(false);
         setNow(Date.now());
-        if (res.ok) {
-            const item: JevHistoryItem = { id: crypto.randomUUID(), question, name: question, ...res.setting, at: Date.now() };
-            await updateJevState(x => ({ ...x, history: [item, ...x.history], quota: st.apiKey ? x.quota : res.quota }));
-            setQ('');
-            apply(item.id, item);
-        } else {
+        if (!res.ok) {
             if (res.reason !== 'limit') setError(res.reason);
             if (!st.apiKey && (res.reason === 'limit' || res.reason === 'unclear')) await updateJevState(x => ({ ...x, quota: { ...x.quota, ...res.quota } }));
+            return;
         }
+        await updateJevState(x => ({ ...x, quota: st.apiKey ? x.quota : res.quota }));
+        const { answer } = res;
+        const last = (await getJevState()).last;
+        if (answer.kind === 'new') {
+            const item: JevHistoryItem = { id: crypto.randomUUID(), question, name: question, ...answer.setting, recipe: answer.recipe, at: Date.now() };
+            await updateJevState(x => ({ ...x, history: [item, ...x.history] }));
+            setQ('');
+            await apply(item.id, answer.setting, answer.recipe);
+            return;
+        }
+        if (!last) { setError('no_previous'); return; }
+        setQ('');
+        if (answer.kind === 'undo') {
+            await updateAudioConfig(() => last.before);
+            await updateJevState(x => ({ ...x, last: undefined }));
+            setDone(t('jev_undone'));
+            return;
+        }
+        // "더", "덜": 직전 재료의 세기만 바꿔 다시 만들고, 그 기록 항목도 고친 값으로 덮는다
+        const recipe = adjustRecipe(last.recipe, answer.kind);
+        const setting = settingFromRecipe(recipe);
+        if (!setting) { setError('unclear'); return; }
+        await updateJevState(x => ({ ...x, history: x.history.map(h => h.id === last.id ? { ...h, params: undefined, eq: undefined, center: undefined, ...setting, recipe } : h) }));
+        await apply(last.id, setting, recipe, last);
     };
 
     const needle = q.trim().toLowerCase();
@@ -103,6 +136,7 @@ export default function AudioJev() {
                     )}
                     {!limit && quota.remaining != null && <span className={s.idle}>{t('jev_remaining', quota.remaining)}</span>}
                     {error && <span className={s.idle}>{t(`jev_${error}`)}</span>}
+                    {done && !error && <span className={s.idle}>{done}</span>}
                     {limit && (
                         <div className={s.limit}>
                             <Icon name='error' size={18} className={s.limitIcon} />
@@ -121,7 +155,7 @@ export default function AudioJev() {
             {shown.length > 0 && <>
                 <SectionTitle>{t('jev_history')}</SectionTitle>
                 <SettingsCard>
-                    {shown.map(h => <HistoryRow key={h.id} item={h} applied={applied === h.id} onApply={() => apply(h.id, h)} />)}
+                    {shown.map(h => <HistoryRow key={h.id} item={h} applied={applied === h.id} onApply={() => { setError(null); apply(h.id, h, h.recipe); }} />)}
                 </SettingsCard>
             </>}
 
@@ -137,6 +171,15 @@ export default function AudioJev() {
             )}
         </>
     );
+}
+
+/** 바뀐 값 한 줄: "컴프레서, 7 kHz -8 dB, 가운데 소리 -9 dB" */
+function describe({ params, eq, center }: JevSetting) {
+    const parts: string[] = [];
+    if (params) parts.push(t('navCompressor'));
+    for (const b of EQ_BANDS) if (eq?.[b.id] != null) parts.push(`${formatHz(b.freq)} ${eq[b.id]} dB`);
+    if (center != null) parts.push(`${t('center')} ${center} dB`);
+    return parts.join(', ');
 }
 
 /**

@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Button, Switch } from '@/ui';
 import { HelpLabel, useAudioConfig } from './Params';
 import { PageTitle, SettingRow, SettingsCard } from './SettingsUI';
-import { CENTER_RANGE, DEFAULT_EQ, EQ_BANDS, EQ_RANGE, createEq, updateAudioConfig, type EqBand, type EqGains } from '@/utils/audio';
+import { CENTER_RANGE, DEFAULT_EQ, EQ_BANDS, EQ_RANGE, createEq, formatHz, updateAudioConfig, type EqBand, type EqGains } from '@/utils/audio';
 import { t } from '@/utils/i18n';
 import s from './Audio.module.css';
 
@@ -56,10 +56,6 @@ export default function Eq() {
             </SettingsCard>
         </>
     );
-}
-
-function formatHz(hz: number) {
-    return hz >= 1000 ? `${hz / 1000} kHz` : `${hz} Hz`;
 }
 
 const W = 600, H = 140;

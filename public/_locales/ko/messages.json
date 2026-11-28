@@ -101,6 +101,15 @@
   "jev_unclear": {
     "message": "소리 문제에 관한 설명으로 인식하지 못했습니다."
   },
+  "jev_changed": {
+    "message": "적용: $1"
+  },
+  "jev_undone": {
+    "message": "직전 설정을 되돌렸습니다."
+  },
+  "jev_no_previous": {
+    "message": "조절할 직전 설정이 없습니다."
+  },
   "jev_bad_key": {
     "message": "API 키가 올바르지 않습니다."
   },

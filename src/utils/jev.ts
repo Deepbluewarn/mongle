@@ -1,4 +1,4 @@
-import { CENTER_RANGE, DEFAULT_PARAMS, EQ_BANDS, EQ_RANGE, PARAM_RANGE, type AudioParams, type EqBand, type EqGains } from '@/utils/audio';
+import { CENTER_RANGE, DEFAULT_PARAMS, EQ_BANDS, EQ_RANGE, PARAM_RANGE, type AudioConfig, type AudioParams, type EqBand, type EqGains } from '@/utils/audio';
 
 /**
  * 설명으로 설정: 소리 문제를 문장으로 적으면 Jev가 문제 종류, 세기, 거슬리는 음색을 고르고, 코드가 그걸 컴프레서와 EQ 값으로 바꾼다.
@@ -24,7 +24,17 @@ export interface JevHistoryItem {
     params?: AudioParams;
     eq?: Partial<EqGains>;
     center?: number;
+    /** "더", "덜"에 쓴다. 옛 기록엔 없다 */
+    recipe?: JevRecipe;
     at: number;
+}
+
+/** 직전에 적용한 설명. "더", "덜"은 recipe를 고쳐 다시 걸고, "되돌려"는 before로 돌린다 */
+export interface JevLast {
+    /** 기록 항목 id. "더", "덜"로 고친 값을 그 항목에 덮어쓴다 */
+    id: string;
+    recipe: JevRecipe;
+    before: AudioConfig;
 }
 
 /** 중계 서버가 마지막으로 알려 준 한도. 시각은 ms */
@@ -39,6 +49,7 @@ export interface JevState {
     history: JevHistoryItem[];
     apiKey: string;
     quota: JevQuota;
+    last?: JevLast;
 }
 
 export async function getJevState(): Promise<JevState> {
@@ -47,6 +58,7 @@ export async function getJevState(): Promise<JevState> {
         history: Array.isArray(v?.history) ? v.history : [],
         apiKey: typeof v?.apiKey === 'string' ? v.apiKey : '',
         quota: v?.quota && typeof v.quota === 'object' ? v.quota : {},
+        last: v?.last && typeof v.last === 'object' ? v.last : undefined,
     };
 }
 
@@ -59,14 +71,25 @@ export async function updateJevState(fn: (s: JevState) => JevState) {
  * state는 `{ request: 사용자 문장 }`.
  */
 export const JEV_QUESTIONS = {
+    intent: {
+        type: 'choice',
+        instructions: 'The listener may already have applied a setting from an earlier description, like in a chat. '
+            + 'Does `request` describe a sound problem on its own, or only adjust the previous change?',
+        criteria: {
+            new: 'It describes a sound problem or what the listener wants from the audio, even if it says \'also\'',
+            more: 'Only asks for more of the previous change without naming a new problem: more, a bit more, stronger, still not enough',
+            less: 'Asks for less of the previous change, or says the sound got worse because of it (now muffled, thin, dull or too quiet): too much, a bit less, weaker, overdone',
+            undo: 'Asks to undo the previous change or go back to how it was before',
+        },
+    },
     problem: {
         type: 'choice',
         instructions: 'A listener describes what bothers them about the audio playing in a browser tab, such as a video, live stream or music, in `request`. '
             + 'A compressor and an equalizer will be tuned to fix it. Which problem is mainly described?',
         criteria: {
             peaks: 'Sudden loud moments hurt: screaming, shouting, explosions, jump scares, loud reactions, volume spikes',
-            voice: 'Voices or dialogue are hard to hear next to louder game sound, effects or music, or the listener wants game sound, effects or music quieter',
-            mix: 'Voices are too loud, or background music (BGM, 브금), game sound or effects are too quiet next to them; the listener wants voices quieter or the background louder',
+            voice: 'The listener wants game sound, effects or music quieter, or voices louder: voices or dialogue are hard to hear next to the background',
+            mix: 'The opposite direction: the listener wants voices quieter, or background music (BGM, 브금), game sound or effects louder',
             uneven: 'The volume keeps going up and down; the listener wants a more even level overall',
             quiet: 'Everything is too quiet, voices included; the listener wants it all louder. Not when only music, game sound or effects are too quiet',
             gentle: 'The listener wants subtle, natural processing that keeps dynamics, such as for music or singing',
@@ -160,13 +183,26 @@ const NOUL_YES = 0.5;
 
 type Answers = Partial<Record<string, { choice?: unknown; score?: unknown; noul?: unknown }>>;
 
-/** Jev 답 → 컴프레서와 EQ 값. 바꿀 게 없거나 답이 이상하면 null */
-export function settingFromAnswers(answers: unknown): JevSetting | null {
-    const a = (answers ?? {}) as Answers;
-    const problem = a.problem?.choice;
-    const score = Number(a.strength?.score);
-    if (typeof problem !== 'string' || !Number.isFinite(score)) return null;
-    const t = Math.min(1, Math.max(0, score / STRENGTH_MAX));
+/**
+ * 설정을 만든 재료: 문제 종류, 세기(0~1), 거슬린다고 한 대역. 이걸 남겨 두면 "더", "덜"에 세기만 바꿔 다시 만든다.
+ * 세기는 "더"를 거듭하면 1을 조금 넘을 수 있다(값은 슬라이더 범위에서 잘린다)
+ */
+export interface JevRecipe {
+    problem: string;
+    t: number;
+    bands: EqBand[];
+}
+
+/** "더", "덜" 한 번에 바뀌는 세기 */
+export const RECIPE_STEP = 0.25;
+const T_MAX = 1.5;
+
+export function adjustRecipe(r: JevRecipe, dir: 'more' | 'less'): JevRecipe {
+    return { ...r, t: Math.min(T_MAX, Math.max(0, r.t + (dir === 'more' ? RECIPE_STEP : -RECIPE_STEP))) };
+}
+
+/** 재료 → 컴프레서, EQ, 가운데 소리 값. 바꿀 게 없으면 null */
+export function settingFromRecipe({ problem, t, bands }: JevRecipe): JevSetting | null {
     const between = ([lo, hi]: readonly [number, number]) => lo + (hi - lo) * t;
     const out: JevSetting = {};
 
@@ -178,14 +214,39 @@ export function settingFromAnswers(answers: unknown): JevSetting | null {
     }
 
     const eq: Partial<EqGains> = {};
-    for (const { id } of EQ_BANDS) {
-        if (Number(a[`eq_${id}`]?.noul) >= NOUL_YES) eq[id] = clampGain(between(EQ_CUT));
-    }
+    for (const id of bands) eq[id] = clampGain(between(EQ_CUT));
     if (problem === 'voice') for (const id of VOICE_EQ) eq[id] = Math.min(eq[id] ?? 0, clampGain(between(VOICE_CUT)));
     if (Object.keys(eq).length) out.eq = eq;
     if (problem === 'mix') out.center = clampStep(between(MIX_CENTER), CENTER_RANGE);
 
     return out.params || out.eq || out.center != null ? out : null;
+}
+
+/** 새 요청이면 재료와 값, 직전 설정을 고치는 말이면 그 방향. 소리 문제가 아니거나 답이 이상하면 null */
+export type JevAnswer =
+    | { kind: 'new'; recipe: JevRecipe; setting: JevSetting }
+    | { kind: 'more' | 'less' | 'undo' };
+
+export function readAnswers(answers: unknown): JevAnswer | null {
+    const a = (answers ?? {}) as Answers;
+    const intent = a.intent?.choice;
+    if (intent === 'more' || intent === 'less' || intent === 'undo') return { kind: intent };
+    const problem = a.problem?.choice;
+    const score = Number(a.strength?.score);
+    if (typeof problem !== 'string' || !Number.isFinite(score)) return null;
+    const recipe: JevRecipe = {
+        problem,
+        t: Math.min(1, Math.max(0, score / STRENGTH_MAX)),
+        bands: EQ_BANDS.map(b => b.id).filter(id => Number(a[`eq_${id}`]?.noul) >= NOUL_YES),
+    };
+    const setting = settingFromRecipe(recipe);
+    return setting ? { kind: 'new', recipe, setting } : null;
+}
+
+/** 새 요청의 값만. 테스트와 옛 호출용 */
+export function settingFromAnswers(answers: unknown): JevSetting | null {
+    const r = readAnswers(answers);
+    return r?.kind === 'new' ? r.setting : null;
 }
 
 function clampStep(v: number, r: { min: number; max: number; step: number }) {
@@ -200,12 +261,12 @@ const clampGain = (v: number) => clampStep(v, EQ_RANGE);
  */
 export type JevFailure = 'limit' | 'unclear' | 'bad_key' | 'failed';
 export type JevResult =
-    | { ok: true; setting: JevSetting; quota: JevQuota }
+    | { ok: true; answer: JevAnswer; quota: JevQuota }
     | { ok: false; reason: JevFailure; quota: JevQuota };
 
 function fromAnswers(answers: unknown, quota: JevQuota): JevResult {
-    const setting = settingFromAnswers(answers);
-    if (setting) return { ok: true, setting, quota };
+    const answer = readAnswers(answers);
+    if (answer) return { ok: true, answer, quota };
     return { ok: false, reason: 'unclear', quota };
 }
 

@@ -101,6 +101,15 @@
   "jev_unclear": {
     "message": "This was not recognized as a description of a sound problem."
   },
+  "jev_changed": {
+    "message": "Applied: $1"
+  },
+  "jev_undone": {
+    "message": "Reverted the previous change."
+  },
+  "jev_no_previous": {
+    "message": "There is no previous change to adjust."
+  },
   "jev_bad_key": {
     "message": "The API key is not valid."
   },

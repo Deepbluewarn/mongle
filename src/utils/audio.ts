@@ -28,6 +28,10 @@ export const EQ_BANDS = [
 ] as const satisfies readonly { id: string; type: BiquadFilterType; freq: number; q: number }[];
 export type EqBand = (typeof EQ_BANDS)[number]['id'];
 export type EqGains = Record<EqBand, number>;
+
+export function formatHz(hz: number) {
+    return hz >= 1000 ? `${hz / 1000} kHz` : `${hz} Hz`;
+}
 export const EQ_RANGE = { min: -12, max: 0, step: 0.5 };
 export const DEFAULT_EQ = Object.fromEntries(EQ_BANDS.map(b => [b.id, 0])) as EqGains;
 
