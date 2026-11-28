@@ -23,9 +23,6 @@
   "noTab": {
     "message": "켜진 탭 없음"
   },
-  "params": {
-    "message": "직접 설정"
-  },
   "reset": {
     "message": "기본값으로"
   },
@@ -127,5 +124,26 @@
   },
   "jev_key": {
     "message": "Jev API 키"
+  },
+  "navCompressor": {
+    "message": "컴프레서"
+  },
+  "navEq": {
+    "message": "EQ"
+  },
+  "help_eq_low": {
+    "message": "100 Hz 아래의 저음을 줄입니다. 베이스, 쿵쿵거리는 소리, 진동처럼 낮은 소리가 지나치게 클 때 사용합니다."
+  },
+  "help_eq_mud": {
+    "message": "300 Hz 부근을 줄입니다. 소리가 웅웅거리거나 먹먹하게 들릴 때 사용합니다."
+  },
+  "help_eq_harsh": {
+    "message": "3.5 kHz 부근을 줄입니다. 귀가 가장 예민한 대역입니다. 소리가 쨍하거나 고함이 귀를 찌를 때 사용합니다."
+  },
+  "help_eq_sibilance": {
+    "message": "7 kHz 부근을 줄입니다. ㅅ, ㅊ 같은 치찰음이 거슬릴 때 사용합니다."
+  },
+  "help_eq_air": {
+    "message": "12 kHz 위의 고음을 줄입니다. 쉭쉭거리는 소리나 날카로운 고음이 거슬릴 때 사용합니다."
   }
 }

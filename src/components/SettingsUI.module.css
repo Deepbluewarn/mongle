@@ -117,3 +117,17 @@
     font-weight: 700;
     color: var(--ui-muted);
 }
+
+.pageTitle {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin: 0 0 16px;
+}
+
+.pageTitle h1 {
+    flex: 1;
+    margin: 0;
+    font-size: 22px;
+    font-weight: 900;
+}

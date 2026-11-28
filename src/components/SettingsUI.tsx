@@ -8,6 +8,16 @@ import s from './SettingsUI.module.css';
  * 버튼은 모두 작은 크기, 주 버튼은 화면마다 하나 (docs/design-system.md).
  */
 
+/** 화면 제목(사이드바 메뉴 이름). actions가 있으면 오른쪽에 붙는다. */
+export function PageTitle({ children, actions }: { children: React.ReactNode; actions?: React.ReactNode }) {
+    return (
+        <div className={s.pageTitle}>
+            <h1>{children}</h1>
+            {actions && <div className={s.actions}>{actions}</div>}
+        </div>
+    );
+}
+
 /** 묶음 제목. actions가 있으면 오른쪽에 붙는다. */
 export function SectionTitle({ children, actions }: { children: React.ReactNode; actions?: React.ReactNode }) {
     if (!actions) return <h2 className={s.h2}>{children}</h2>;

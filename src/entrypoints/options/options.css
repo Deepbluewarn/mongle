@@ -1,21 +1,104 @@
-/* 설정 페이지 바탕. 공통 바탕은 src/ui/base.css */
+/* 설정 화면 틀. Badge Collector src/components/SettingLayout.module.css와 같은 모양. 공통 바탕은 src/ui/base.css */
 body {
     background: var(--ui-canvas);
 }
-.sk-options {
-    max-width: 720px;
-    margin: 0 auto;
-    padding: 32px 24px 64px;
+
+.sk-bar {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    display: flex;
+    align-items: center;
+    padding: 14px 24px;
+    background: var(--ui-canvas);
+    border-bottom: 1px solid var(--ui-hair);
 }
+
 .sk-brand {
     display: flex;
     align-items: center;
     gap: 10px;
-    margin-bottom: 8px;
-    font-size: 20px;
+    font-size: 18px;
     font-weight: 900;
 }
+
 .sk-brand img {
-    width: 28px;
-    height: 28px;
+    width: 24px;
+    height: 24px;
+}
+
+.sk-body {
+    display: grid;
+    grid-template-columns: 240px minmax(0, 760px);
+    gap: 24px;
+    padding: 0 24px;
+}
+
+.sk-nav {
+    position: sticky;
+    top: 60px;
+    align-self: start;
+    display: flex;
+    flex-direction: column;
+    padding-top: 12px;
+}
+
+.sk-item {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 10px 14px;
+    border-radius: 0 999px 999px 0;
+    color: inherit;
+    font-size: 14px;
+    font-weight: 700;
+    text-decoration: none;
+}
+
+.sk-item:hover {
+    background: var(--ui-hair);
+}
+
+.sk-item.sk-active {
+    background: var(--ui-soft);
+    box-shadow: inset 4px 0 0 var(--ui-key);
+    font-weight: 900;
+}
+
+.sk-main {
+    min-width: 0;
+    padding: 20px 0 48px;
+}
+
+/* 좁은 창: 메뉴를 위쪽 탭 줄로 */
+@media (max-width: 760px) {
+    .sk-bar {
+        padding: 10px 12px;
+    }
+
+    .sk-body {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 0;
+        padding: 0 12px;
+    }
+
+    .sk-nav {
+        top: 53px;
+        z-index: 10;
+        flex-direction: row;
+        padding: 8px 0;
+        overflow-x: auto;
+        background: var(--ui-canvas);
+        border-bottom: 1px solid var(--ui-hair);
+    }
+
+    .sk-item {
+        flex: none;
+        padding: 8px 12px;
+        border-radius: 999px;
+    }
+
+    .sk-item.sk-active {
+        box-shadow: none;
+    }
 }

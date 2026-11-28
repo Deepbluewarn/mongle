@@ -1,12 +1,12 @@
 import React, { useEffect, useState } from 'react';
 import { Button, Dialog, IconButton } from '@/ui';
-import { SectionTitle, SettingRow, SettingsCard } from './SettingsUI';
+import { PageTitle, SettingRow, SettingsCard } from './SettingsUI';
 import { CONFIG_KEY, DEFAULT_PARAMS, PARAM_RANGE, getAudioConfig, updateAudioConfig, type AudioConfig, type AudioParams } from '@/utils/audio';
 import { t } from '@/utils/i18n';
 import s from './Audio.module.css';
 
 /**
- * 직접 설정: 컴프레서 값 여섯과 압축량 미터. 값은 모든 탭이 같이 쓰고, 바꾸면 켜진 탭에 바로 걸린다(background가 offscreen에 넘긴다).
+ * 컴프레서: 값 여섯과 압축량 미터. 값은 모든 탭이 같이 쓰고, 바꾸면 켜진 탭에 바로 걸린다(background가 offscreen에 넘긴다).
  */
 const PARAM_KEYS: (keyof AudioParams)[] = ['threshold', 'ratio', 'knee', 'attack', 'release', 'makeup'];
 /** 이름은 오디오 쪽에서 흔히 쓰는 영어 그대로, 번역하지 않는다 */
@@ -40,11 +40,11 @@ export default function Params() {
 
     return (
         <>
-            <SectionTitle actions={
+            <PageTitle actions={
                 <Button size='sm' variant='text' icon='restart_alt' onClick={() => updateAudioConfig(c => ({ ...c, params: DEFAULT_PARAMS }))}>
                     {t('reset')}
                 </Button>
-            }>{t('params')}</SectionTitle>
+            }>{t('navCompressor')}</PageTitle>
             <SettingsCard>
                 <SettingRow label={<HelpLabel name={t('meter')} help='meter' />}><Meter /></SettingRow>
                 {PARAM_KEYS.map(k => {
@@ -66,7 +66,7 @@ export default function Params() {
 }
 
 /** 이름표와 i 버튼. 누르면 그 값이 무엇인지 대화상자로 */
-function HelpLabel({ name, help }: { name: string; help: keyof AudioParams | 'meter' }) {
+export function HelpLabel({ name, help }: { name: string; help: string }) {
     const [open, setOpen] = useState(false);
     const close = () => setOpen(false);
     return (

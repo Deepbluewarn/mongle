@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Button, Icon, IconButton, Stack, TextInput } from '@/ui';
 import { useConfirm } from '@/ui/useConfirm';
-import { SectionTitle, SettingRow, SettingsCard } from './SettingsUI';
+import { PageTitle, SectionTitle, SettingRow, SettingsCard } from './SettingsUI';
 import { updateAudioConfig, type AudioParams } from '@/utils/audio';
 import { t, uiLanguage } from '@/utils/i18n';
 import {
@@ -10,7 +10,7 @@ import {
 import s from './Audio.module.css';
 
 /**
- * 설명으로 설정(src/utils/jev.ts). 설정 화면의 직접 설정 아래, 구분선 밑에 둔다.
+ * 설명으로 설정(src/utils/jev.ts). 설정 화면의 첫 메뉴.
  * 입력하는 동안 기록을 걸러 보인다. 비슷한 걸 이미 받았으면 Jev를 다시 부르지 않고 적용하게.
  */
 const APPLIED_MS = 1500;
@@ -75,8 +75,7 @@ export default function AudioJev() {
 
     return (
         <>
-            <hr className={s.divider} />
-            <SectionTitle>{t('jev_title')}</SectionTitle>
+            <PageTitle>{t('jev_title')}</PageTitle>
             <p className={s.lead}>{t('jev_note')}</p>
             <SettingsCard>
                 <div className={s.ask}>

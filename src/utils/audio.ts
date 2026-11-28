@@ -1,6 +1,6 @@
 /**
  * 소리 처리 값과 메시지. 팝업에서 켠 탭의 소리를 background가 tabCapture로 받아 offscreen 문서(src/entrypoints/offscreen)에 넘기고,
- * 거기서 컴프레서를 거쳐 다시 내보낸다. 값은 모든 탭이 같이 쓰고, 바꾸면 켜진 탭에 바로 걸린다.
+ * 거기서 EQ와 컴프레서를 거쳐 다시 내보낸다. 값은 모든 탭이 같이 쓰고, 바꾸면 켜진 탭에 바로 걸린다.
  */
 export const CONFIG_KEY = 'config';
 /** storage.session — 지금 켜진 탭 ID들. 서비스 워커가 다시 떠도 이어지게 */
@@ -15,8 +15,25 @@ export interface AudioParams {
     makeup: number; // dB
 }
 
+/**
+ * EQ 대역. 깎기만 한다(0 ~ -12 dB). 올리면 최고 음량이 커져 소리가 깨지기 쉽고 컴프레서 반응도 바뀐다.
+ * 컴프레서 앞에 둔다. 쨍한 고음을 먼저 깎아야 컴프레서가 그 고음에 반응해 전체를 누르지 않는다.
+ */
+export const EQ_BANDS = [
+    { id: 'low', type: 'lowshelf', freq: 100, q: 0.7 },
+    { id: 'mud', type: 'peaking', freq: 300, q: 1 },
+    { id: 'harsh', type: 'peaking', freq: 3500, q: 1.2 },
+    { id: 'sibilance', type: 'peaking', freq: 7000, q: 2 },
+    { id: 'air', type: 'highshelf', freq: 12000, q: 0.7 },
+] as const satisfies readonly { id: string; type: BiquadFilterType; freq: number; q: number }[];
+export type EqBand = (typeof EQ_BANDS)[number]['id'];
+export type EqGains = Record<EqBand, number>;
+export const EQ_RANGE = { min: -12, max: 0, step: 0.5 };
+export const DEFAULT_EQ = Object.fromEntries(EQ_BANDS.map(b => [b.id, 0])) as EqGains;
+
 export interface AudioConfig {
     params: AudioParams;
+    eq: EqGains;
 }
 
 export const DEFAULT_PARAMS: AudioParams = { threshold: -30, ratio: 4, knee: 10, attack: 10, release: 250, makeup: 0 };
@@ -33,7 +50,7 @@ export const PARAM_RANGE: Record<keyof AudioParams, { min: number; max: number; 
 
 export async function getAudioConfig(): Promise<AudioConfig> {
     const v = (await browser.storage.local.get(CONFIG_KEY))[CONFIG_KEY] as Partial<AudioConfig> | undefined;
-    return { params: { ...DEFAULT_PARAMS, ...v?.params } };
+    return { params: { ...DEFAULT_PARAMS, ...v?.params }, eq: { ...DEFAULT_EQ, ...v?.eq } };
 }
 
 export async function updateAudioConfig(fn: (c: AudioConfig) => AudioConfig) {
@@ -52,9 +69,9 @@ export type BackgroundMessage =
 
 /** background → offscreen. offscreen 문서는 storage를 못 읽어서 값도 메시지로 넘긴다 */
 export type OffscreenMessage =
-    | { target: 'offscreen'; type: 'start'; tabId: number; streamId: string; params: AudioParams }
+    | { target: 'offscreen'; type: 'start'; tabId: number; streamId: string; config: AudioConfig }
     | { target: 'offscreen'; type: 'stop'; tabId: number }
-    | { target: 'offscreen'; type: 'params'; params: AudioParams }
+    | { target: 'offscreen'; type: 'config'; config: AudioConfig }
     /** 팝업, 설정 → offscreen: 탭마다 지금 누르는 양(dB) */
     | { target: 'offscreen'; type: 'reduction' };
 
@@ -73,4 +90,19 @@ export function applyParams(ctx: BaseAudioContext, comp: DynamicsCompressorNode,
     set(comp.attack, p.attack / 1000);
     set(comp.release, p.release / 1000);
     set(makeup.gain, 10 ** (p.makeup / 20));
+}
+
+/** EQ 필터를 대역 순서대로 만든다 */
+export function createEq(ctx: BaseAudioContext): BiquadFilterNode[] {
+    return EQ_BANDS.map(b => {
+        const f = ctx.createBiquadFilter();
+        f.type = b.type;
+        f.frequency.value = b.freq;
+        f.Q.value = b.q;
+        return f;
+    });
+}
+
+export function applyEq(ctx: BaseAudioContext, filters: BiquadFilterNode[], eq: EqGains) {
+    EQ_BANDS.forEach((b, i) => filters[i].gain.setTargetAtTime(eq[b.id], ctx.currentTime, 0.02));
 }

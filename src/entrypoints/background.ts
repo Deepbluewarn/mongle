@@ -40,8 +40,8 @@ async function start(tabId: number): Promise<boolean> {
             else resolve(id);
         }));
         await ensureOffscreen();
-        const { params } = await getAudioConfig();
-        if (!await toOffscreen({ target: 'offscreen', type: 'start', tabId, streamId, params })) return false;
+        const config = await getAudioConfig();
+        if (!await toOffscreen({ target: 'offscreen', type: 'start', tabId, streamId, config })) return false;
         await setActive(tabId, true);
         return true;
     } catch {
@@ -78,8 +78,7 @@ export default defineBackground(() => {
     browser.storage.onChanged.addListener(async (changes, area) => {
         if (area !== 'local' || !(CONFIG_KEY in changes)) return;
         if (!(await getActiveTabs()).length) return;
-        const { params } = await getAudioConfig();
-        toOffscreen({ target: 'offscreen', type: 'params', params }).catch(() => {});
+        toOffscreen({ target: 'offscreen', type: 'config', config: await getAudioConfig() }).catch(() => {});
     });
 
     // 브라우저를 다시 열면 offscreen 문서도, 캡처도 없다

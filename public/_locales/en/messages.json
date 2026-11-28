@@ -23,9 +23,6 @@
   "noTab": {
     "message": "No tab with it on"
   },
-  "params": {
-    "message": "Manual settings"
-  },
   "reset": {
     "message": "Reset to default"
   },
@@ -127,5 +124,26 @@
   },
   "jev_key": {
     "message": "Jev API key"
+  },
+  "navCompressor": {
+    "message": "Compressor"
+  },
+  "navEq": {
+    "message": "EQ"
+  },
+  "help_eq_low": {
+    "message": "Reduces the bass below 100 Hz. Use it when low sounds such as bass, thumping or rumble are too loud."
+  },
+  "help_eq_mud": {
+    "message": "Reduces the range around 300 Hz. Use it when the sound is boomy or muffled."
+  },
+  "help_eq_harsh": {
+    "message": "Reduces the range around 3.5 kHz, where the ear is most sensitive. Use it when the sound is harsh or shouting pierces your ears."
+  },
+  "help_eq_sibilance": {
+    "message": "Reduces the range around 7 kHz. Use it when \"s\" and \"sh\" sounds are piercing."
+  },
+  "help_eq_air": {
+    "message": "Reduces the treble above 12 kHz. Use it when hiss or sharp high sounds are distracting."
   }
 }
